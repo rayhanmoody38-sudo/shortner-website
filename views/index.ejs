@@ -994,11 +994,13 @@
         }
 
         /* ===== V6.7 PREMIUM MOTION / RESPONSIVE POLISH ===== */
-        .announcement-ticker{position:relative;z-index:998;overflow:hidden;background:linear-gradient(90deg,rgba(108,99,255,.16),rgba(0,212,255,.12),rgba(255,101,132,.12));border-bottom:1px solid rgba(255,255,255,.10);box-shadow:0 8px 30px rgba(0,0,0,.18)}
-        .announcement-track{display:flex;width:max-content;min-width:100%;animation:tickerMove 24s linear infinite;will-change:transform}
-        .announcement-item{white-space:nowrap;padding:.72rem 3rem;font-size:.9rem;font-weight:700;letter-spacing:.2px;color:#fff}
-        .announcement-ticker:hover .announcement-track{animation-play-state:paused}
-        @keyframes tickerMove{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
+        .announcement-ticker{position:relative;z-index:998;width:calc(100% - 32px);max-width:1800px;margin:12px auto 0;overflow:hidden;border-radius:15px;background:linear-gradient(90deg,rgba(108,99,255,.19),rgba(0,212,255,.13),rgba(255,101,132,.15));border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 30px rgba(0,0,0,.2)}
+        .announcement-track{display:flex;align-items:center;width:max-content;min-width:100%;gap:0;animation:tickerMove var(--ticker-duration,60s) linear infinite;will-change:transform;transform:translate3d(0,0,0)}
+        .announcement-item{display:block;flex:0 0 auto;white-space:nowrap;padding:.9rem 4rem;font-size:clamp(.92rem,1vw,1.12rem);line-height:1.5;font-weight:750;letter-spacing:.025em;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.3)}
+        .announcement-ticker:hover .announcement-track,.announcement-ticker:focus-within .announcement-track{animation-play-state:paused}
+        @keyframes tickerMove{from{transform:translate3d(0,0,0)}to{transform:translate3d(var(--ticker-distance,-50%),0,0)}}
+        @media(max-width:768px){.announcement-ticker{width:calc(100% - 20px);border-radius:12px}.announcement-item{padding:.78rem 2.2rem;font-size:.9rem}}
+        @media(prefers-reduced-motion:reduce){.announcement-track{animation:none!important;transform:none!important}.announcement-item{white-space:normal;max-width:100%;overflow-wrap:anywhere}.announcement-ticker{overflow:visible}.announcement-track{display:block;width:100%}.announcement-item:nth-child(2){display:none}}
         .analytics-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start;margin-bottom:2rem}
         .analytics-mini-card{min-width:0;overflow:hidden}
         .analytics-mini-card .stat-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -3444,7 +3446,8 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
 </div>
 
     <% if (typeof announcement !== 'undefined' && announcement && announcement.message) { %>
-      <div class="announcement-ticker" role="status" aria-live="polite"><div class="announcement-track"><div class="announcement-item">📢 <%= announcement.message %> &nbsp;&nbsp;&nbsp; • &nbsp;&nbsp;&nbsp; 📢 <%= announcement.message %></div></div></div>
+      <div class="announcement-ticker" role="region" aria-label="Site announcement"><div class="announcement-track" data-announcement-track><div class="announcement-item" data-announcement-item>📢 <%= announcement.message %> &nbsp;&nbsp;&nbsp; • &nbsp;&nbsp;&nbsp;</div><div class="announcement-item" aria-hidden="true">📢 <%= announcement.message %> &nbsp;&nbsp;&nbsp; • &nbsp;&nbsp;&nbsp;</div></div></div>
+      <script>(function(){function setupAnnouncementTicker(){document.querySelectorAll('[data-announcement-track]').forEach(function(track){var first=track.querySelector('[data-announcement-item]'),ticker=track.closest('.announcement-ticker');if(!first||!ticker)return;var distance=Math.max(1,first.getBoundingClientRect().width);var seconds=Math.max(38,distance/38);track.style.setProperty('--ticker-distance',(-distance)+'px');track.style.setProperty('--ticker-duration',seconds.toFixed(2)+'s');});}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupAnnouncementTicker,{once:true});else setupAnnouncementTicker();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(setupAnnouncementTicker).catch(function(){});window.addEventListener('resize',function(){clearTimeout(window.__announcementTickerResize);window.__announcementTickerResize=setTimeout(setupAnnouncementTicker,180);});})();</script>
     <% } %>
 
     <div class="ambient-dot dot-1"></div><div class="ambient-dot dot-2"></div><div class="ambient-dot dot-3"></div>
@@ -3583,6 +3586,7 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
                     <a class="<%= page === 'home' ? 'active' : '' %>" href="/"><i class="fas fa-house"></i><span>Home</span></a>
                     <a class="<%= page === 'dashboard' ? 'active' : '' %>" href="/dashboard"><i class="fas fa-chart-pie"></i><span>Dashboard</span></a>
                     <a class="<%= page === 'shorten' ? 'active' : '' %>" href="/shorten-page"><i class="fas fa-plus"></i><span>Create Link</span></a>
+                    <a class="<%= page === 'link-tools' ? 'active' : '' %>" href="/link-tools"><i class="fas fa-toolbox"></i><span>Link Tools</span></a>
                     <a class="<%= page === 'my-links' ? 'active' : '' %>" href="/my-links"><i class="fas fa-link"></i><span>My Short Links</span></a>
                     <a class="<%= page === 'google-shortlink' ? 'active' : '' %>" href="/google-shortlink"><i class="fab fa-google"></i><span>Google Shortlink</span></a>
                     <a class="<%= page === 'x-shortlink' ? 'active' : '' %>" href="/x-shortlink"><span class="sidebar-x-logo">𝕏</span><span>X Shortlink</span></a>
@@ -3852,6 +3856,7 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
                         <a href="/"><i class="fas fa-house"></i><span>Home</span></a>
                         <a class="active" href="/dashboard"><i class="fas fa-chart-pie"></i><span>Overview</span></a>
                         <button type="button" onclick="openCreateLinkModal()"><i class="fas fa-plus"></i><span>Create Link</span></button>
+                        <a href="/link-tools"><i class="fas fa-toolbox"></i><span>Link Tools</span></a>
                         <a href="/my-links"><i class="fas fa-link"></i><span>My Short Links</span></a>
                         <a href="/x-shortlink"><span class="sidebar-x-logo">𝕏</span><span>X Shortlink</span></a>
                         <a href="/canva-shortlink"><i class="fas fa-palette"></i><span>Canva Shortlink</span></a>
@@ -4313,16 +4318,30 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
                 <div class="mini-summary-card"><span>Total Clicks</span><strong><%= (links||[]).reduce(function(sum,l){return sum+Number(l.clicks||0)},0) %></strong></div>
                 <div class="mini-summary-card"><span>Active</span><strong><%= (links||[]).filter(function(l){return l.isActive && !l.isExpired}).length %></strong></div>
             </div>
+            <div class="glass-card" style="margin:1rem 0;padding:1rem;">
+                <div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;"><div><h3 style="margin:0 0 .25rem;"><i class="fas fa-folder-tree"></i> Link Folders & Tags</h3><small style="color:var(--text-muted);">Organize your own links. Up to 30 folders per account.</small></div>
+                <form method="POST" action="/folders/create" style="display:flex;gap:.5rem;flex-wrap:wrap;"><input class="form-control" name="name" maxlength="48" required placeholder="New folder name" style="min-width:180px;"><input type="color" name="color" value="#7868ff" aria-label="Folder color" style="width:48px;height:42px;border:0;background:transparent;"><button class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Add Folder</button></form></div>
+                <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.8rem;"><a class="btn btn-sm <%= !selectedFolder?'btn-primary':'btn-secondary' %>" href="/my-links">All Links</a><a class="btn btn-sm <%= selectedFolder==='unfiled'?'btn-primary':'btn-secondary' %>" href="/my-links?folder=unfiled">Unfiled</a>
+                <% (folders||[]).forEach(function(f){ %><a class="btn btn-sm <%= String(selectedFolder)===String(f.id)?'btn-primary':'btn-secondary' %>" href="/my-links?folder=<%= f.id %>" style="border-color:<%= f.color %>;"><i class="fas fa-folder"></i> <%= f.name %></a><% }); %><a class="btn btn-sm btn-secondary" href="/my-links/export.csv"><i class="fas fa-file-csv"></i> Export CSV</a></div>
+                <form method="GET" action="/my-links" class="my-links-search-toolbar" style="display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.85rem;align-items:center;">
+                  <% if(selectedFolder){ %><input type="hidden" name="folder" value="<%= selectedFolder %>"><% } %>
+                  <input class="form-control" type="search" name="q" value="<%= searchQuery||'' %>" maxlength="120" placeholder="Search URL, title, code or tag..." aria-label="Search short links" style="flex:1;min-width:220px;">
+                  <select class="form-control" name="sort" aria-label="Sort links" style="max-width:190px;"><option value="newest" <%= (linkSort||'newest')==='newest'?'selected':'' %>>Newest first</option><option value="oldest" <%= linkSort==='oldest'?'selected':'' %>>Oldest first</option><option value="clicks_desc" <%= linkSort==='clicks_desc'?'selected':'' %>>Most clicks</option><option value="clicks_asc" <%= linkSort==='clicks_asc'?'selected':'' %>>Least clicks</option></select>
+                  <button class="btn btn-primary btn-sm" type="submit"><i class="fas fa-search"></i> Search / Sort</button><a class="btn btn-secondary btn-sm" href="/my-links">Clear</a>
+                </form>
+            </div>
+            <form id="bulkDeleteForm" method="POST" action="/my-links/bulk-action"  style="display:flex;gap:.6rem;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin:.6rem 0;"><select class="form-control" name="folderId" aria-label="Bulk folder" style="max-width:190px;"><option value="">Unfiled</option><% (folders||[]).forEach(function(f){ %><option value="<%= f.id %>"><%= f.name %></option><% }); %></select><input class="form-control" type="text" name="tags" placeholder="Tags for organize action" style="max-width:210px;"><button class="btn btn-secondary btn-sm" name="action" value="organize" type="submit"><i class="fas fa-folder"></i> Organize Selected</button><button class="btn btn-secondary btn-sm" name="action" value="qr" type="submit"><i class="fas fa-qrcode"></i> Bulk QR</button><button class="btn btn-danger btn-sm" name="action" value="delete" type="submit" onclick="return confirm('Delete all selected links? This cannot be undone.')"><i class="fas fa-trash"></i> Delete Selected</button></form>
             <div class="glass-card my-links-panel">
                 <div class="my-links-panel-title"><h2>Your Links</h2><span><%= (links||[]).length %> saved</span></div>
                 <% if (links && links.length) { %>
                     <% links.forEach(function(link){ %>
                         <div class="link-card my-link-owned-card" id="link-<%= link.id %>">
+                            <label class="link-select-checkbox" style="display:inline-flex;align-items:center;gap:.35rem;margin:.35rem 0;color:var(--text-muted);font-size:.78rem;"><input type="checkbox" form="bulkDeleteForm" name="ids" value="<%= link.id %>"> Select for bulk delete</label>
                             <div class="link-top">
                                 <div style="min-width:0;flex:1;"><a class="link-url" href="<%= link.displayUrl||link.shortUrl %>" target="_blank" rel="noopener noreferrer"><%= link.displayUrl||link.shortUrl %></a><div class="link-original"><%= link.originalUrl %></div></div>
                                 <div class="my-link-quick-actions"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.displayUrl||link.shortUrl %>"><i class="fas fa-copy"></i> Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')"><i class="fas fa-qrcode"></i> QR</button><button class="btn btn-primary btn-sm" type="button" onclick="openLinkEditor('link-editor-<%= link.id %>')"><i class="fas fa-pen"></i> Edit</button></div>
                             </div>
-                            <div class="link-meta"><span><i class="fas fa-arrow-pointer"></i> <%= link.clicks || 0 %> clicks</span><span><i class="fas fa-globe"></i> <%= link.selectedDomain %></span><% if(link.linkType==='google_style'){ %><span class="badge badge-active"><i class="fab fa-google"></i> <%= link.googleOutputType==='search_app'?'Search.app':'Google Share' %></span><% } else if(link.linkType==='canva'){ %><span class="badge badge-active"><i class="fas fa-palette"></i> Canva</span><% } else { %><span class="badge badge-active"><i class="fas fa-link"></i> Custom Domain</span><% } %><% if(link.passwordEnabled){ %><span><i class="fas fa-lock"></i> Password</span><% } %><span class="badge <%= link.isActive ? 'badge-active' : 'badge-inactive' %>"><%= link.isActive ? 'Active' : 'Disabled' %></span></div>
+                            <div class="link-meta"><span><i class="fas fa-arrow-pointer"></i> <%= link.clicks || 0 %> clicks</span><span><i class="fas fa-globe"></i> <%= link.selectedDomain %></span><% if(link.linkType==='google_style'){ %><span class="badge badge-active"><i class="fab fa-google"></i> <%= link.googleOutputType==='search_app'?'Search.app':'Google Share' %></span><% } else if(link.linkType==='canva'){ %><span class="badge badge-active"><i class="fas fa-palette"></i> Canva</span><% } else { %><span class="badge badge-active"><i class="fas fa-link"></i> Custom Domain</span><% } %><% if(link.tags && link.tags.length){ link.tags.forEach(function(tag){ %><span class="badge" style="background:rgba(120,104,255,.13);border:1px solid rgba(120,104,255,.3);">#<%= tag %></span><% }); } %><% if(link.passwordEnabled){ %><span><i class="fas fa-lock"></i> Password</span><% } %><span class="badge <%= link.isActive ? 'badge-active' : 'badge-inactive' %>"><%= link.isActive ? 'Active' : 'Disabled' %></span></div>
                             <div class="link-actions">
                                 <details class="link-editor-details" id="link-editor-<%= link.id %>">
                                   <summary><i class="fas fa-pen-to-square"></i> Edit this short link</summary>
@@ -4345,6 +4364,7 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
                                     <div class="link-editor-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save Changes</button><button class="btn btn-secondary" type="button" onclick="document.getElementById('link-editor-<%= link.id %>').open=false">Cancel</button></div>
                                   </form>
                                 </details>
+                                <details class="link-editor-details"><summary><i class="fas fa-folder"></i> Organize: Folder & Tags</summary><form action="/links/<%= link.id %>/organize" method="POST" class="link-editor-form"><label>Folder</label><select name="folderId"><option value="">Unfiled</option><% (folders||[]).forEach(function(f){ %><option value="<%= f.id %>" <%= Number(link.folderId)===Number(f.id)?'selected':'' %>><%= f.name %></option><% }); %></select><label>Tags (comma separated)</label><input type="text" name="tags" maxlength="240" value="<%= (link.tags||[]).join(', ') %>" placeholder="campaign, social, client"><div class="link-editor-actions"><button class="btn btn-primary btn-sm" type="submit">Save Organization</button></div></form></details>
                                 <details class="auto-update-box" <%= link.autoUpdateEnabled ? 'open' : '' %>><summary>⚡ Automatic Link Update <%= link.autoUpdateEnabled ? '• ON' : '' %></summary><form action="/links/<%= link.id %>/auto-update" method="POST" class="auto-update-form"><input type="hidden" name="returnTo" value="/my-links"><input type="url" name="autoUpdateUrl" value="<%= link.autoUpdateUrl || '' %>" placeholder="Next destination URL" required><input type="number" name="autoUpdateThreshold" min="1" max="1000000" value="<%= link.autoUpdateThreshold || 20 %>" placeholder="Clicks" required><button class="btn btn-primary btn-sm" type="submit">⚡ Save Auto Update</button></form><% if(link.autoUpdateEnabled){ %><div class="auto-update-status">Progress: <strong><%= Math.max(0,Number(link.clicks||0)-Number(link.autoUpdateStartClicks||0)) %>/<%= link.autoUpdateThreshold %></strong> new real clicks</div><form action="/links/<%= link.id %>/auto-update/disable" method="POST"><input type="hidden" name="returnTo" value="/my-links"><button class="btn btn-danger btn-sm" type="submit">Disable Auto Update</button></form><% } %></details>
                                 <div class="btn-group"><a class="btn btn-sm btn-primary" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a><form action="/links/<%= link.id %>/toggle" method="POST"><button class="btn btn-sm btn-secondary" type="submit"><%= link.isActive ? 'Disable' : 'Enable' %></button></form><form action="/links/<%= link.id %>/delete" method="POST" onsubmit="return confirm('Delete this short link?')"><button class="btn btn-sm btn-danger" type="submit"><i class="fas fa-trash"></i> Delete</button></form></div>
                             </div>
@@ -4992,6 +5012,7 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
                 </div>
                 <div class="glass-card">
                     <h2>API Usage</h2>
+                    <p style="color:var(--text-muted);margin:.7rem 0;">Daily account limit: <strong><%= dailyApiLimit || 10000 %> requests</strong>. Use GET /api/v1/usage to see current usage.</p>
                     <p style="color:var(--text-muted);margin:.7rem 0;">Header: <code>X-API-Key: YOUR_KEY</code></p>
                     <h3 style="margin-top:1rem;">POST /api/v1/shorten</h3>
                     <pre style="white-space:pre-wrap;background:#080812;padding:1rem;border-radius:12px;overflow:auto;">{
@@ -5006,11 +5027,38 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
                     <h3 style="margin-top:1rem;">Link management</h3>
                     <p style="color:var(--text-muted);line-height:1.8;">GET /api/v1/links · GET /api/v1/links/:id · PATCH /api/v1/links/:id · POST /api/v1/links/:id/toggle · DELETE /api/v1/links/:id</p>
                     <p style="color:var(--text-muted);line-height:1.8;">GET /api/v1/links/:id/qr · GET /api/v1/links/:id/stats · POST /api/v1/links/:id/auto-update · DELETE /api/v1/links/:id/auto-update</p>
-                    <h3 style="margin-top:1rem;">Other Premium integrations</h3>
+                    <h3 style="margin-top:1rem;">Advanced API tools</h3>
+                    <p style="color:var(--text-muted);line-height:1.8;">POST /api/v1/bulk-shorten · POST /api/v1/security/check · POST /api/v1/health/check · GET /api/v1/usage</p>
+                    <p style="color:var(--text-muted);line-height:1.8;">GET /api/v1/folders · POST /api/v1/folders · PATCH /api/v1/links/:id/organize</p>
                     <p style="color:var(--text-muted);line-height:1.8;">GET /api/v1/domains · GET /api/v1/stats · POST /api/v1/x/post</p>
                     <p style="color:var(--text-muted);font-size:.78rem;line-height:1.6;">Every request uses your X-API-Key. The API can access only links and analytics belonging to your account. Admin Panel, admin settings and other users' data are not available through this API.</p>
                 </div>
             <% } %>
+        <% } %>
+
+        <!-- ===== V7.57 LINK TOOLS HUB ===== -->
+        <% if (page === 'link-tools') { %>
+          <style>
+            .lt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:1250px;margin:0 auto}.lt-card{background:linear-gradient(145deg,rgba(31,45,82,.94),rgba(15,25,52,.96));border:1px solid rgba(130,155,255,.2);border-radius:20px;padding:1.2rem;box-shadow:0 18px 50px rgba(0,0,0,.18);min-width:0}.lt-card h2{font-size:1.08rem;margin:0 0 .35rem}.lt-card p{color:var(--text-muted);font-size:.84rem;line-height:1.55;margin:.3rem 0 1rem}.lt-card.full{grid-column:1/-1}.lt-result{display:none;margin-top:.9rem;padding:.9rem;border:1px solid rgba(100,220,190,.25);background:rgba(24,180,140,.08);border-radius:13px;color:#dffdf4;line-height:1.55;overflow-wrap:anywhere}.lt-result.show{display:block}.lt-note{font-size:.75rem;color:var(--text-muted);line-height:1.6;margin-top:.8rem;padding:.75rem;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}.lt-actions{display:flex;gap:.6rem;flex-wrap:wrap}.lt-card textarea{min-height:155px;resize:vertical}.lt-pills{display:flex;gap:.5rem;flex-wrap:wrap;margin:.7rem 0}.lt-pill{padding:.35rem .65rem;border-radius:999px;font-size:.72rem;background:rgba(115,130,255,.12);border:1px solid rgba(115,130,255,.22);color:#c9d4ff}
+            @media(max-width:760px){.lt-grid{grid-template-columns:1fr}.lt-card.full{grid-column:auto}}@media(min-width:2500px){.lt-grid{max-width:2200px;gap:1.5rem}.lt-card{padding:2rem;border-radius:28px}.lt-card h2{font-size:1.45rem}.lt-card p{font-size:1.05rem}.lt-card .form-control{font-size:1.05rem;padding:1.1rem}.lt-card .btn{font-size:1rem;padding:.9rem 1.3rem}}@media(min-width:3800px){.lt-grid{max-width:3000px;gap:2rem}.lt-card{padding:2.5rem}}
+          </style>
+          <div class="my-links-header"><div><div class="dashboard-kicker">SMART LINK WORKSPACE</div><h1><i class="fas fa-toolbox"></i> Link Tools</h1><p>Bulk creation, link safety checks and destination health — in one place.</p><small class="lt-note">Built-in URL safety checks run on your server. Destination URLs are not submitted to an external reputation provider. Your own-domain Direct Redirect remains the reliable fallback.</small></div><a href="/my-links" class="btn btn-secondary"><i class="fas fa-folder-open"></i> My Short Links</a></div>
+          <div class="lt-pills"><span class="lt-pill">Bulk: up to 100 URLs per batch</span><span class="lt-pill">DNS & URL health checks</span><span class="lt-pill">Abuse reporting</span><span class="lt-pill">Built-in URL safety</span></div>
+          <div class="lt-grid">
+            <section class="lt-card"><h2><i class="fas fa-layer-group"></i> Bulk Shortener</h2><p>Paste one URL per line or import CSV. Duplicate entries are removed. Free-account lifetime link limits still apply.</p>
+              <form method="POST" action="/bulk-shortener" id="bulkShortenerForm"><div class="form-group"><label>Destination URLs</label><textarea class="form-control" name="urls" id="bulkUrls" required maxlength="420000" placeholder="https://example.com/page-one&#10;https://example.com/page-two&#10;https://example.com/page-three"></textarea></div>
+                <div class="form-group"><label>Import CSV (first column must contain URLs)</label><input class="form-control" type="file" id="bulkCsvFile" accept=".csv,text/csv"></div>
+                <div class="form-group"><label>Short Domain</label><select class="form-control" name="domain" required><% (domainChoices||[]).forEach(function(d){ if(d.selectable){ %><option value="<%= d.domain %>"><%= d.domain %></option><% } }); %></select></div><button class="btn btn-primary" type="submit"><i class="fas fa-wand-magic-sparkles"></i> Create Batch</button></form>
+              <div class="lt-note">Maximum 100 unique URLs per batch. Every created link is saved to PostgreSQL and appears in My Short Links. Free/Premium quotas still apply.</div></section>
+            <section class="lt-card"><h2><i class="fas fa-shield-halved"></i> Link Security & Health Check</h2><p>Check URL format, block private or reserved destinations, and verify public DNS and HTTPS before sharing a destination.</p>
+              <form id="linkHealthForm"><div class="form-group"><label>Destination URL</label><input class="form-control" type="url" name="url" id="linkHealthUrl" required placeholder="https://example.com"></div><button class="btn btn-primary" type="submit"><i class="fas fa-magnifying-glass-shield"></i> Check Link</button></form><div id="linkHealthResult" class="lt-result" aria-live="polite"></div>
+              <% if(recentHealthChecks&&recentHealthChecks.length){ %><div class="admin-table-wrap" style="margin-top:1rem;"><table class="admin-table"><thead><tr><th>Checked URL</th><th>DNS</th><th>Security</th><th>Checked At</th></tr></thead><tbody><% recentHealthChecks.forEach(function(h){ %><tr><td style="max-width:260px;overflow-wrap:anywhere;"><%= h.checked_url %></td><td><%= h.dns_status %></td><td><%= h.security_status %></td><td><%= new Date(h.checked_at).toLocaleString() %></td></tr><% }); %></tbody></table></div><% } %>
+              <div class="lt-note">Built-in checks validate HTTP/HTTPS format, reject embedded credentials, private/local and reserved network addresses, shortener-domain loops, and administrator-blocked domains. DNS checks also reject hostnames resolving to private or reserved IPs. No external reputation scan is performed; this check does not inspect page content or guarantee HTTP 200.</div></section>
+            <section class="lt-card full"><h2><i class="fas fa-flag"></i> Report a Suspicious Short Link</h2><p>Reports go to the Admin Panel for review. A report alone does not automatically block a link.</p>
+              <form method="POST" action="/link-tools/report" class="form-grid"><div class="form-group"><label>Reported URL</label><input class="form-control" type="url" name="url" required placeholder="https://your-short-domain/abc123"></div><div class="form-group"><label>Reason</label><select class="form-control" name="reason" required><option value="phishing">Phishing / credential theft</option><option value="malware">Malware / harmful download</option><option value="spam">Spam / misleading redirect</option><option value="impersonation">Brand impersonation</option><option value="other">Other</option></select></div><div class="form-group" style="grid-column:1/-1"><label>Details (optional)</label><textarea class="form-control" name="details" maxlength="2000" rows="3"></textarea></div><div><button class="btn btn-secondary" type="submit"><i class="fas fa-paper-plane"></i> Submit Report</button></div></form></section>
+            <section class="lt-card full"><h2><i class="fas fa-database"></i> Link Export & Recovery</h2><p>Export your links as CSV. Administrators can create/download/restore application snapshots.</p><div class="lt-actions"><a class="btn btn-secondary" href="/my-links/export.csv"><i class="fas fa-file-csv"></i> Export My Links CSV</a><a class="btn btn-secondary" href="/notifications"><i class="fas fa-bell"></i> Notification Center</a></div><div class="lt-note">Application snapshots are stored in the same PostgreSQL database. For disaster recovery, enable independent scheduled Railway database backups and keep off-site downloads.</div></section>
+          </div>
+          <script>(function(){var file=document.getElementById('bulkCsvFile'),ta=document.getElementById('bulkUrls');if(file&&ta)file.addEventListener('change',function(){var f=file.files&&file.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(){var lines=String(reader.result||'').replace(/^\uFEFF/,'').split(/\r?\n/).map(function(line){var m=line.match(/^\s*(?:\"((?:[^\"]|\"\")*)\"|([^,]*))/);var first=(m?(m[1]!==undefined?m[1].replace(/\"\"/g,'\"'):m[2]):'').trim();return /^(url|link|destination|destination_url|long_url)$/i.test(first)?'':first;}).filter(Boolean);ta.value=lines.join('\n')};reader.readAsText(f);});var form=document.getElementById('linkHealthForm');if(!form)return;var out=document.getElementById('linkHealthResult');form.addEventListener('submit',async function(ev){ev.preventDefault();var b=form.querySelector('button[type="submit"]'),old=b.innerHTML;b.disabled=true;b.innerHTML='<i class="fas fa-spinner fa-spin"></i> Checking…';out.classList.add('show');out.textContent='Checking URL format and public DNS…';try{var r=await fetch('/api/link-tools/check-url',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({url:document.getElementById('linkHealthUrl').value})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Check failed');var status=d.security&&d.security.status||'unknown',threats=(d.security&&d.security.threats||[]).join(', ');out.textContent=(d.ok?'✓ DNS: '+(d.dnsStatus||'checked'):'⚠ '+(d.message||(d.security&&d.security.message)||'Check needs attention'))+' · Security: '+status+(threats?' · Threats: '+threats:'')+(d.recommendation?' · '+d.recommendation:'')+(d.note?' · '+d.note:'');}catch(err){out.textContent='⚠ '+err.message;}finally{b.disabled=false;b.innerHTML=old;}});})();</script>
         <% } %>
 
         <!-- ===== NOTIFICATIONS PAGE ===== -->
@@ -5345,7 +5393,7 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
                   <div><h2 style="margin:0 0 .3rem;">🛡️ TBS Device ID Approval</h2><p style="color:var(--text-muted);margin:0;">One approved browser/device per account. Approving a new device automatically revokes the previous one.</p></div>
                   <span class="status-pill warn"><strong id="adminPendingDevicesCount"><%= (adminDevices||[]).filter(function(d){return d.status==='pending';}).length %></strong> Pending</span>
                 </div>
-                <div class="admin-table-wrap" style="margin-top:1rem;"><table class="admin-table"><thead><tr><th>Device ID</th><th>User</th><th>Device</th><th>IP</th><th>Last Seen</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                <div class="admin-table-wrap" style="margin-top:1rem;"><table class="admin-table"><thead><tr><th>Device ID</th><th>User</th><th>Device</th><th>IP</th><th>Last Seen</th><th>Status</th><th>Actions</th></tr></thead><tbody id="adminDeviceRequestsBody">
                 <% (adminDevices||[]).forEach(function(d){ %><tr>
                   <td><strong><%= d.device_code %></strong></td>
                   <td><strong><%= d.display_name||d.username||('User '+d.user_id) %></strong><br><small><%= d.email||d.telegram_id||'' %></small></td>
@@ -5599,10 +5647,18 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
             </div>
 
             <div class="glass-card" style="margin-bottom:1.5rem;">
-                <div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;"><div><h2>💾 Database Snapshots</h2><p style="color:var(--text-muted);">App-level snapshots are kept in PostgreSQL. Also enable Railway backups for disaster recovery.</p></div><form method="POST" action="/admin/backup/create"><button class="btn btn-primary">Create Snapshot</button></form></div>
-                <div class="admin-table-wrap" style="margin-top:1rem;"><table class="admin-table"><thead><tr><th>ID</th><th>Date</th><th>Created By</th><th>Download</th></tr></thead><tbody>
-                <% (adminBackups||[]).forEach(function(b){ %><tr><td><%= b.id %></td><td><%= new Date(b.created_at).toLocaleString() %></td><td><%= b.created_by %></td><td><a class="btn btn-sm btn-secondary" href="/admin/backup/<%= b.id %>/download">JSON</a></td></tr><% }); %>
-                <% if(!(adminBackups||[]).length){ %><tr><td colspan="4">No snapshots yet.</td></tr><% } %>
+                <div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;"><div><h2>💾 Database Snapshots & Recovery</h2><p style="color:var(--text-muted);">Application snapshots are stored in PostgreSQL. Download off-site copies and also enable independent Railway database backups.</p></div><form method="POST" action="/admin/backup/create"><button class="btn btn-primary">Create Snapshot</button></form></div>
+                <div class="admin-table-wrap" style="margin-top:1rem;"><table class="admin-table"><thead><tr><th>ID</th><th>Date</th><th>Created By</th><th>Download</th><th>Restore</th></tr></thead><tbody>
+                <% (adminBackups||[]).forEach(function(b){ %><tr><td><%= b.id %></td><td><%= new Date(b.created_at).toLocaleString() %></td><td><%= b.created_by %></td><td><a class="btn btn-sm btn-secondary" href="/admin/backup/<%= b.id %>/download">JSON</a></td><td><form method="POST" action="/admin/backup/<%= b.id %>/restore" onsubmit="var v=prompt('This replaces current application records with this snapshot. Type RESTORE to continue.');this.confirmation.value=v||'';return v==='RESTORE';"><input type="hidden" name="confirmation" value=""><button class="btn btn-sm btn-warning">Restore</button></form></td></tr><% }); %>
+                <% if(!(adminBackups||[]).length){ %><tr><td colspan="5">No snapshots yet.</td></tr><% } %>
+                </tbody></table></div>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:1.5rem;">
+                <h2 style="margin-bottom:1rem;">🛡️ Link Security & Abuse Reports</h2><p style="color:var(--text-muted);margin:.3rem 0 1rem;">Review reported links. Blocking disables the associated short link and clears its redirect cache.</p>
+                <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>ID</th><th>Reporter</th><th>URL</th><th>Reason</th><th>Details</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                <% (adminAbuseReports||[]).forEach(function(r){ %><tr><td><%= r.id %></td><td><%= r.display_name||r.username||'Unknown' %></td><td style="max-width:300px;overflow-wrap:anywhere;"><%= r.reported_url %></td><td><%= r.reason %></td><td><%= r.details||'-' %></td><td><%= r.status %></td><td><div class="admin-actions"><form method="POST" action="/admin/abuse-reports/<%= r.id %>/review"><button class="btn btn-sm btn-secondary">Review</button></form><form method="POST" action="/admin/abuse-reports/<%= r.id %>/dismiss"><button class="btn btn-sm btn-secondary">Dismiss</button></form><% if(r.link_id){ %><form method="POST" action="/admin/abuse-reports/<%= r.id %>/block" onsubmit="return confirm('Disable the related short link?')"><button class="btn btn-sm btn-danger">Block Link</button></form><% } %></div></td></tr><% }); %>
+                <% if(!(adminAbuseReports||[]).length){ %><tr><td colspan="7">No abuse reports yet.</td></tr><% } %>
                 </tbody></table></div>
             </div>
 
@@ -6756,6 +6812,41 @@ input[type="file"]:not(.profile-avatar-input):focus-visible{outline:2px solid #7
       }
       refreshPublicLiveStats();
       setInterval(refreshPublicLiveStats,5000);
+    });
+    </script>
+
+    <script>
+    document.addEventListener('DOMContentLoaded',function(){
+      var body=document.getElementById('adminDeviceRequestsBody');
+      if(!body)return;
+      var pending=document.getElementById('adminPendingDevicesCount');
+      var busy=false;
+      function addCell(row,text){var td=document.createElement('td');td.textContent=text==null?'':String(text);row.appendChild(td);return td;}
+      async function refreshDeviceRequests(){
+        if(busy)return;busy=true;
+        try{
+          var r=await fetch('/api/admin/device-requests',{cache:'no-store',credentials:'same-origin',headers:{'Accept':'application/json'}});
+          if(!r.ok)throw new Error('Device queue unavailable');
+          var d=await r.json();
+          if(pending)pending.textContent=Number(d.pending||0).toLocaleString();
+          var fragment=document.createDocumentFragment();
+          (d.devices||[]).forEach(function(device){
+            var tr=document.createElement('tr');
+            var code=addCell(tr,device.device_code);code.style.fontWeight='800';
+            var userCell=document.createElement('td');var strong=document.createElement('strong');strong.textContent=device.display_name||device.username||('User '+device.user_id);userCell.appendChild(strong);var small=document.createElement('small');small.textContent=device.email||device.telegram_id||'';userCell.appendChild(document.createElement('br'));userCell.appendChild(small);tr.appendChild(userCell);
+            addCell(tr,device.device_label||'Unknown browser');addCell(tr,device.ip_address||'-');addCell(tr,device.last_seen?new Date(device.last_seen).toLocaleString():'-');
+            var statusCell=document.createElement('td');var pill=document.createElement('span');pill.className='status-pill '+(device.status==='approved'?'ok':(device.status==='pending'?'warn':'bad'));pill.textContent=device.status;statusCell.appendChild(pill);tr.appendChild(statusCell);
+            var actions=document.createElement('td');var wrap=document.createElement('div');wrap.className='admin-actions';
+            if(device.status!=='approved'){var form=document.createElement('form');form.method='POST';form.action='/admin/devices/'+encodeURIComponent(device.id)+'/approve';form.addEventListener('submit',function(ev){if(!confirm('Approve this device and revoke the previous approved device for this user?'))ev.preventDefault();});var btn=document.createElement('button');btn.type='submit';btn.className='btn btn-sm btn-primary';btn.textContent='Approve & Replace';form.appendChild(btn);wrap.appendChild(form);}
+            if(device.status==='approved'){var revoke=document.createElement('form');revoke.method='POST';revoke.action='/admin/devices/'+encodeURIComponent(device.id)+'/revoke';revoke.addEventListener('submit',function(ev){if(!confirm('Revoke this device access?'))ev.preventDefault();});var rb=document.createElement('button');rb.type='submit';rb.className='btn btn-sm btn-danger';rb.textContent='Revoke';revoke.appendChild(rb);wrap.appendChild(revoke);}
+            actions.appendChild(wrap);tr.appendChild(actions);fragment.appendChild(tr);
+          });
+          if(!(d.devices||[]).length){var empty=document.createElement('tr');var td=document.createElement('td');td.colSpan=7;td.textContent='No device requests yet.';empty.appendChild(td);fragment.appendChild(empty);}
+          body.replaceChildren(fragment);
+        }catch(_){/* Keep the last known queue visible when the network is briefly unavailable. */}
+        finally{busy=false;}
+      }
+      refreshDeviceRequests();setInterval(refreshDeviceRequests,5000);
     });
     </script>
 
