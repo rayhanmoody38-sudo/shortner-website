@@ -110,7 +110,10 @@ const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 150,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  // Small, read-only polling endpoints are independently protected by session
+  // binding/admin authentication and must not exhaust a normal user's API quota.
+  skip: req => ['/api/device/pending-status','/api/live-stats','/api/admin/live-stats'].includes(String(req.originalUrl||'').split('?')[0])
 });
 app.use('/api/', limiter);
 const apiV1Limiter = rateLimit({
@@ -286,22 +289,41 @@ app.use(session({
   }
 }));
 
-// A privacy-preserving browser installation token. Websites cannot read hardware serials;
-// this secure, HttpOnly cookie is the best browser-supported device binding identifier.
+// Stable browser-installation token. Cookie is preferred; the signed PostgreSQL
+// session is a fallback if a browser extension/privacy setting strips this cookie.
+// This is a browser ID, not a hardware serial number.
 app.use((req,res,next)=>{
-  const cookieHeader=String(req.headers.cookie||'');
-  const match=cookieHeader.match(/(?:^|;\s*)tpib\.device=([A-Za-z0-9_-]{40,60})(?:;|$)/);
-  let token=match?match[1]:'';
-  if(!token){
-    token=crypto.randomBytes(32).toString('base64url');
-    res.cookie('tpib.device',token,{
-      maxAge:1000*60*60*24*365, httpOnly:true, sameSite:'lax',
-      secure:process.env.NODE_ENV==='production', path:'/'
-    });
+  try {
+    const cookieHeader=String(req.headers.cookie||'');
+    const match=cookieHeader.match(/(?:^|;\s*)tpib\.device=([^;]+)/);
+    let token='',cookieTokenValid=false;
+    if(match){
+      try { token=decodeURIComponent(match[1]).trim(); } catch(_) { token=''; }
+      cookieTokenValid=/^[A-Za-z0-9_-]{40,60}$/.test(token);
+      if(!cookieTokenValid) token='';
+    }
+    if(!token && /^[A-Za-z0-9_-]{40,60}$/.test(String(req.session?.deviceToken||''))) {
+      token=String(req.session.deviceToken);
+    }
+    if(!token) token=crypto.randomBytes(32).toString('base64url');
+
+    // Replace malformed/expired cookie values even when a session fallback exists.
+    const shouldSetCookie=!cookieTokenValid || !match;
+    if(shouldSetCookie){
+      res.cookie('tpib.device',token,{
+        maxAge:1000*60*60*24*365, httpOnly:true, sameSite:'lax',
+        secure:!!(req.secure || String(req.get('x-forwarded-proto')||'').split(',')[0].trim()==='https'),
+        path:'/'
+      });
+    }
+    if(req.session) req.session.deviceToken=token;
+    req.deviceToken=token;
+    req.deviceTokenHash=sha256(token);
+    next();
+  } catch(err) {
+    console.error('Device token middleware error:',err.message);
+    next(err);
   }
-  req.deviceToken=token;
-  req.deviceTokenHash=sha256(token);
-  next();
 });
 
 app.use(async(req,res,next)=>{
@@ -1051,17 +1073,14 @@ function getGoogleWrapperOutput(wrapperLinks, outputType){
 // Attach every share format to saved Google-style links. The bridge remains the
 // canonical redirect target; the selected wrapper is what users see first.
 function attachLinkUrls(link){
-  const directUrl=link.linkType==='google_style'?buildGoogleStyleShortUrl(link):buildShortUrl(link);
-  if(link.linkType!=='google_style') return {...link,shortUrl:directUrl,displayUrl:directUrl};
-  const wrappers=buildGoogleWrapperLinks(directUrl,link.shortCode);
-  return {
-    ...link,
-    shortUrl:directUrl,
-    directUrl,
-    googleShareUrl:wrappers.googleShareUrl,
-    searchAppUrl:wrappers.searchAppUrl,
-    displayUrl:getGoogleWrapperOutput(wrappers,link.googleOutputType)
-  };
+  if(link.linkType!=='google_style'){
+    const shortUrl=buildShortUrl(link);
+    return {...link,shortUrl,displayUrl:shortUrl};
+  }
+  const directBridgeUrl=buildGoogleStyleShortUrl(link);
+  const selectedOutput=getGoogleWrapperOutput(buildGoogleWrapperLinks(directBridgeUrl,link.shortCode),link.googleOutputType);
+  // Attach only the selected wrapper; never expose the alternate format or bridge on UI models.
+  return {...link,shortUrl:selectedOutput,displayUrl:selectedOutput};
 }
 
 function escapeHtml(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
@@ -1263,11 +1282,32 @@ async function authMiddleware(req,res,next){
           return req.session.save(() => res.redirect('/login?error=' + encodeURIComponent('Your account is blocked. Contact admin.')));
         }
         if(!user.isAdmin){
-          const device=await pool.query("SELECT device_code,status FROM user_devices WHERE user_id=$1 AND token_hash=$2 LIMIT 1",[user.id,req.deviceTokenHash||'']);
+          let device=await pool.query("SELECT id,user_id,device_code,status,device_label,ip_address,last_seen FROM user_devices WHERE user_id=$1 AND token_hash=$2 LIMIT 1",[user.id,req.deviceTokenHash||'']);
           if(!device.rowCount || device.rows[0].status!=='approved'){
+            // Critical migration path: an existing logged-in account from before TBS
+            // device enforcement has no device row yet. Register it here before
+            // redirecting, otherwise Admin sees no request and Pending shows no ID.
+            if(!device.rowCount || device.rows[0].status==='revoked'){
+              const ua=String(req.headers['user-agent']||'').slice(0,1000);
+              const code='TBS-'+crypto.randomBytes(8).toString('hex').toUpperCase();
+              device=await pool.query(`INSERT INTO user_devices(user_id,device_code,token_hash,device_label,user_agent,ip_address,status)
+                VALUES($1,$2,$3,$4,$5,$6,'pending')
+                ON CONFLICT(user_id,token_hash) DO UPDATE SET
+                  last_seen=NOW(),device_label=EXCLUDED.device_label,user_agent=EXCLUDED.user_agent,
+                  ip_address=EXCLUDED.ip_address,
+                  status=CASE WHEN user_devices.status='revoked' THEN 'pending' ELSE user_devices.status END
+                RETURNING id,user_id,device_code,status,device_label,ip_address,last_seen`,
+                [user.id,code,req.deviceTokenHash,getDeviceLabel(ua),ua,getRealClientIp(req)]);
+            }
+            const pendingRow=device.rows[0];
+            req.session.pendingDevice={id:Number(pendingRow.id),userId:Number(user.id),deviceCode:pendingRow.device_code,status:pendingRow.status};
             delete req.session.user;
-            return req.session.save(()=>res.redirect('/device-pending'));
+            return req.session.save(err=>{
+              if(err) console.error('Device migration session save error:',err);
+              return res.redirect('/device-pending');
+            });
           }
+          delete req.session.pendingDevice;
           req.deviceCode=device.rows[0].device_code;
           await pool.query('UPDATE user_devices SET last_seen=NOW() WHERE user_id=$1 AND token_hash=$2',[user.id,req.deviceTokenHash]);
         }
@@ -1390,7 +1430,7 @@ function parseGoogleShareInput(raw){
 
 
 app.use(async(req,res,next)=>{
-  if(req.path.startsWith('/health')||req.path.startsWith('/api/live-stats')||req.path.startsWith('/favicon')) return next();
+  if(req.path.startsWith('/health')||req.path.startsWith('/api/')||req.path.startsWith('/favicon')) return next();
   try{
     let visitorId=req.session.visitorId;
     if(!visitorId){
@@ -1423,6 +1463,37 @@ app.get('/api/live-stats',async(req,res)=>{
   catch(err){res.status(500).json({error:'Live stats unavailable'});}
 });
 
+// Admin dashboard metrics refresh independently of a full page reload.
+app.get('/api/admin/live-stats',adminMiddleware,async(req,res)=>{
+  try{
+    const [usersR,linksR,realR,botR,paymentsR,pendingDevicesR,active,publicStats]=await Promise.all([
+      pool.query('SELECT COUNT(*)::bigint AS count FROM users'),
+      pool.query('SELECT COUNT(*)::bigint AS count FROM links'),
+      pool.query('SELECT COUNT(*)::bigint AS count FROM clicks WHERE is_bot=FALSE'),
+      pool.query('SELECT COUNT(*)::bigint AS count FROM clicks WHERE is_bot=TRUE'),
+      pool.query("SELECT COUNT(*)::bigint AS count FROM payments WHERE status='pending'"),
+      pool.query("SELECT COUNT(*)::bigint AS count FROM user_devices WHERE status='pending'"),
+      getActiveOnlineUsers(),
+      getPublicLiveStats()
+    ]);
+    res.set('Cache-Control','no-store, no-cache, must-revalidate');
+    res.json({
+      users:Number(usersR.rows[0].count||0), online:active.length,
+      links:Number(linksR.rows[0].count||0), realClicks:Number(realR.rows[0].count||0),
+      botClicks:Number(botR.rows[0].count||0), pendingPayments:Number(paymentsR.rows[0].count||0),
+      pendingDevices:Number(pendingDevicesR.rows[0].count||0),
+      websiteVisitors:publicStats.websiteVisitors, liveVisitors:publicStats.liveVisitors,
+      pageViews:publicStats.pageViews, cacheHitRate:getRedirectPerfStats().cacheHitRate,
+      avgLookupMs:getRedirectPerfStats().avgLookupMs, dbRetries:getRedirectPerfStats().dbRetries,
+      duplicateFiltered:getRedirectPerfStats().duplicateFiltered,
+      updatedAt:new Date().toISOString()
+    });
+  }catch(err){
+    console.error('Admin live analytics error:',err.message||err);
+    res.status(500).json({error:'Admin live analytics unavailable'});
+  }
+});
+
 // ===== HOME =====
 app.get('/', async (req,res)=>{
   try {
@@ -1438,11 +1509,122 @@ app.get('/', async (req,res)=>{
 // ===== DEVICE APPROVAL =====
 app.get('/device-pending',async(req,res)=>{
   try{
-    const d=await pool.query("SELECT device_code,status FROM user_devices WHERE token_hash=$1 ORDER BY last_seen DESC LIMIT 1",[req.deviceTokenHash||'']);
-    const deviceCode=d.rows[0]?.device_code||'Not assigned';
-    const status=d.rows[0]?.status||'pending';
-    res.status(403).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Device approval pending</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c1430;color:#eef4ff;font:16px system-ui;padding:24px}.card{max-width:560px;border:1px solid #34446c;background:#172342;border-radius:22px;padding:32px;box-shadow:0 24px 70px #0006}.pill{display:inline-block;color:#ffd36e;background:#57451d;padding:7px 12px;border-radius:30px;font-size:13px}.device{font-size:22px;font-weight:800;letter-spacing:1px;color:#a8c4ff;background:#0c1732;padding:14px;border-radius:12px;margin:16px 0}a{color:#9ebdff}</style></head><body><main class="card"><span class="pill">TBS DEVICE · ${escapeHtml(status.toUpperCase())}</span><h1>Device approval required</h1><p>Your browser installation ID:</p><div class="device">${escapeHtml(deviceCode)}</div><p>The administrator can find this ID in the Device Approval section. Only one approved device can access this account at a time.</p><p>After approval, sign in again from this same browser. Public short-link redirects continue working normally.</p><p><a href="/login">Return to login</a> · <a href="/">Home</a></p></main></body></html>`);
-  }catch(e){res.status(403).send('Device approval required.');}
+    let d=null;
+    const pending=req.session?.pendingDevice;
+    // Session ID is preferred. The HttpOnly browser token is a fallback for
+    // sessions that were rotated or re-created during deployment.
+    if(pending?.id && pending?.userId){
+      const bySession=await pool.query(`SELECT id,user_id,device_code,status,device_label,ip_address,last_seen
+        FROM user_devices WHERE id=$1 AND user_id=$2 AND token_hash=$3 LIMIT 1`,
+        [Number(pending.id),Number(pending.userId),req.deviceTokenHash||'']);
+      if(bySession.rowCount) d=bySession.rows[0];
+    }
+    if(!d && req.deviceTokenHash){
+      const byCookie=await pool.query(`SELECT id,user_id,device_code,status,device_label,ip_address,last_seen
+        FROM user_devices WHERE token_hash=$1 ORDER BY last_seen DESC LIMIT 1`,[req.deviceTokenHash]);
+      if(byCookie.rowCount) d=byCookie.rows[0];
+    }
+    if(d){
+      req.session.pendingDevice={id:Number(d.id),userId:Number(d.user_id),deviceCode:d.device_code,status:d.status};
+    }
+    const deviceCode=d?.device_code || pending?.deviceCode || 'Request is being registered…';
+    const status=d?.status || pending?.status || 'pending';
+    const detail=d ? `${d.device_label||'Browser'} · IP ${d.ip_address||'Unavailable'}` : 'Connecting this browser to its approval request…';
+    res.set('Cache-Control','no-store, no-cache, must-revalidate');
+    res.status(200).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-store"><title>Device approval pending</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 15% 10%,#253a70 0,transparent 35%),#0c1430;color:#eef4ff;font:16px system-ui;padding:24px}.card{width:min(100%,580px);border:1px solid #34446c;background:linear-gradient(145deg,#1b2a4c,#121d38);border-radius:22px;padding:clamp(22px,4vw,34px);box-shadow:0 24px 70px #0008}.pill{display:inline-flex;color:#ffd36e;background:#57451d;padding:7px 12px;border-radius:30px;font-size:13px}.device{font-size:clamp(18px,3vw,25px);font-weight:850;letter-spacing:1px;color:#b9d0ff;background:#0c1732;border:1px solid #30466f;padding:16px;border-radius:12px;margin:16px 0;overflow-wrap:anywhere}.meta{color:#9fb2d5;font-size:13px}.status{display:flex;align-items:center;gap:10px;color:#bcd2f5;background:#122344;border:1px solid #314a78;padding:13px 15px;border-radius:12px;margin-top:20px}.spinner{width:17px;height:17px;border:2px solid #7285b6;border-top-color:#55dcff;border-radius:50%;animation:spin .8s linear infinite;flex:none}@keyframes spin{to{transform:rotate(360deg)}}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}a,.copy{color:#fff;text-decoration:none;background:linear-gradient(120deg,#7259ed,#4385ff);padding:10px 15px;border-radius:10px;font-weight:750;border:0;cursor:pointer}.secondary{background:#263858;border:1px solid #42577e}.hint{color:#94a9cd;font-size:13px;line-height:1.6;margin-top:14px}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}</style></head><body><main class="card"><span class="pill" id="deviceStatusPill">TBS DEVICE · ${escapeHtml(String(status).toUpperCase())}</span><h1>Device approval required</h1><p>Your browser installation ID:</p><div class="device" id="deviceCode">${escapeHtml(deviceCode)}</div><div class="meta" id="deviceDetail">${escapeHtml(detail)}</div><div class="status" role="status" aria-live="polite"><span class="spinner" id="approvalSpinner"></span><strong id="approvalStatus">Waiting for administrator approval…</strong></div><p class="hint">This page checks your approval automatically. Once the administrator approves this device, you will be taken directly into your account. You do not need to log in again.</p><div class="actions"><button class="copy" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('deviceCode').textContent)">Copy Device ID</button><a href="/" class="secondary">Home</a></div></main><script>
+(function(){
+  var statusEl=document.getElementById('approvalStatus');
+  var pill=document.getElementById('deviceStatusPill');
+  var spinner=document.getElementById('approvalSpinner');
+  var tries=0,stopped=false;
+  async function checkApproval(){
+    if(stopped)return;
+    tries++;
+    try{
+      var r=await fetch('/api/device/pending-status',{method:'GET',cache:'no-store',credentials:'same-origin',headers:{'Accept':'application/json'}});
+      var d=await r.json().catch(function(){return {};});
+      if(d.deviceCode){var code=document.getElementById('deviceCode');if(code)code.textContent=d.deviceCode;}
+      if(d.status==='approved' && d.authenticated){
+        stopped=true;
+        if(statusEl)statusEl.textContent='Approved! Opening your account…';
+        if(pill)pill.textContent='TBS DEVICE · APPROVED';
+        if(spinner)spinner.style.display='none';
+        window.location.replace(d.redirect||'/dashboard');
+        return;
+      }
+      if(d.status==='revoked'){
+        stopped=true;
+        if(statusEl)statusEl.textContent='This device was revoked. Please contact the administrator.';
+        if(pill)pill.textContent='TBS DEVICE · REVOKED';
+        if(spinner)spinner.style.display='none';
+        return;
+      }
+      if(d.status==='blocked'){
+        stopped=true;
+        if(statusEl)statusEl.textContent='This account is blocked. Please contact the administrator.';
+        if(spinner)spinner.style.display='none';
+        return;
+      }
+      if(statusEl)statusEl.textContent='Waiting for administrator approval… · Auto-checking';
+    }catch(e){
+      if(statusEl)statusEl.textContent='Connection interrupted. Reconnecting automatically…';
+    }
+    if(!stopped)setTimeout(checkApproval,tries<10?1600:2600);
+  }
+  checkApproval();
+})();
+</script></body></html>`);
+  }catch(e){console.error('Device pending page error:',e);res.status(500).send('Could not load device approval details.');}
+});
+
+app.get('/api/device/pending-status',async(req,res)=>{
+  try{
+    let pending=req.session?.pendingDevice||null;
+    let device=null;
+    if(pending?.id && pending?.userId){
+      const q=await pool.query(`SELECT id,user_id,device_code,status,token_hash FROM user_devices
+        WHERE id=$1 AND user_id=$2 AND token_hash=$3 LIMIT 1`,
+        [Number(pending.id),Number(pending.userId),req.deviceTokenHash||'']);
+      if(q.rowCount)device=q.rows[0];
+    }
+    if(!device && req.deviceTokenHash){
+      const q=await pool.query(`SELECT id,user_id,device_code,status,token_hash FROM user_devices
+        WHERE token_hash=$1 ORDER BY last_seen DESC LIMIT 1`,[req.deviceTokenHash]);
+      if(q.rowCount)device=q.rows[0];
+    }
+    if(!device){
+      res.set('Cache-Control','no-store');
+      return res.status(404).json({status:'not-found',error:'No device request is associated with this browser'});
+    }
+    // Rebuild pending session state if a deploy/session rotation removed only
+    // the lightweight pointer. The secure HttpOnly device token still binds it.
+    if(!pending || Number(pending.id)!==Number(device.id)){
+      req.session.pendingDevice={id:Number(device.id),userId:Number(device.user_id),deviceCode:device.device_code,status:device.status};
+    }
+    res.set('Cache-Control','no-store, no-cache, must-revalidate');
+    if(device.status==='approved'){
+      const user=await getUserById(device.user_id);
+      if(!user || user.accountStatus==='blocked'){
+        delete req.session.pendingDevice;
+        return req.session.save(err=>{
+          if(err)return res.status(500).json({status:'error',error:'Could not update session'});
+          res.json({status:'blocked',authenticated:false});
+        });
+      }
+      // Grant the same browser session immediately after admin approval.
+      req.session.user={id:user.id,telegramId:user.telegramId,username:user.username,displayName:user.displayName,firstName:user.firstName,email:user.email,profilePhoto:user.profilePhoto,timezone:user.timezone,isAdmin:user.isAdmin};
+      delete req.session.pendingDevice;
+      const requested=req.session.returnTo;
+      const redirectTo=(requested && typeof requested==='string' && requested.startsWith('/') && !requested.startsWith('/admin') && !requested.startsWith('/login') && !requested.startsWith('/device-pending'))?requested:'/dashboard';
+      delete req.session.returnTo;
+      await markOnline(user);
+      return req.session.save(err=>{
+        if(err){console.error('Device approval session activation error:',err);return res.status(500).json({status:'error',error:'Approval succeeded but session could not be activated. Refresh once.'});}
+        res.json({status:'approved',authenticated:true,redirect:redirectTo,deviceCode:device.device_code});
+      });
+    }
+    res.json({status:device.status,authenticated:false,deviceCode:device.device_code});
+  }catch(e){console.error('Device pending status error:',e);res.status(500).json({status:'error',error:'Could not check device status'});}
 });
 
 // ===== LOGIN =====
@@ -1477,14 +1659,25 @@ app.post('/login',async(req,res)=>{
       const deviceCode='TBS-'+crypto.randomBytes(8).toString('hex').toUpperCase();
       const d=await pool.query(`INSERT INTO user_devices(user_id,device_code,token_hash,device_label,user_agent,ip_address,status)
         VALUES($1,$2,$3,$4,$5,$6,'pending')
-        ON CONFLICT(user_id,token_hash) DO UPDATE SET last_seen=NOW(),device_label=EXCLUDED.device_label,user_agent=EXCLUDED.user_agent,ip_address=EXCLUDED.ip_address
-        RETURNING device_code,status`,[user.id,deviceCode,req.deviceTokenHash,getDeviceLabel(ua),ua,getRealClientIp(req)]);
-      if(d.rows[0].status!=='approved') return res.redirect('/device-pending');
+        ON CONFLICT(user_id,token_hash) DO UPDATE SET
+          last_seen=NOW(),device_label=EXCLUDED.device_label,user_agent=EXCLUDED.user_agent,
+          ip_address=EXCLUDED.ip_address,
+          status=CASE WHEN user_devices.status='revoked' THEN 'pending' ELSE user_devices.status END
+        RETURNING id,user_id,device_code,status`,[user.id,deviceCode,req.deviceTokenHash,getDeviceLabel(ua),ua,getRealClientIp(req)]);
+      if(d.rows[0].status!=='approved'){
+        req.session.pendingDevice={id:Number(d.rows[0].id),userId:Number(user.id),deviceCode:d.rows[0].device_code,status:d.rows[0].status};
+        return req.session.save(err=>{
+          if(err){console.error('Pending device session save error:',err);return res.redirect('/login?error='+encodeURIComponent('Could not save device approval request. Please retry.'));}
+          return res.redirect('/device-pending');
+        });
+      }
+      delete req.session.pendingDevice;
       req.deviceCode=d.rows[0].device_code;
       await pool.query('UPDATE user_devices SET last_seen=NOW() WHERE user_id=$1 AND token_hash=$2',[user.id,req.deviceTokenHash]);
     }
     await markOnline(user);
     req.session.user={id:user.id,telegramId:user.telegramId,username:user.username,displayName:user.displayName,firstName:user.firstName,email:user.email,profilePhoto:user.profilePhoto,timezone:user.timezone,isAdmin:user.isAdmin};
+    delete req.session.pendingDevice;
     const requested=req.session.returnTo; const returnTo=requested&&requested!=='/login'&&requested.startsWith('/')?requested:'/dashboard'; delete req.session.returnTo;
     return req.session.save(err=>{ if(err){console.error('Session save error:',err);return res.redirect('/login?error='+encodeURIComponent('Could not save login session'));} res.redirect(returnTo); });
   }catch(e){ console.error('Login error:',e); res.redirect('/login?error='+encodeURIComponent('Login failed: '+e.message)); }
@@ -1699,7 +1892,7 @@ app.get('/google-shortlink',authMiddleware,async(req,res)=>{
     const {googleStyleLinks,googleAnalytics}=await getGoogleStyleAnalytics(req.user.id);
     const requestedLinkId=Number(req.query.createdLinkId||0);
     const resultLink=(requestedLinkId>0?googleStyleLinks.find(l=>l.id===requestedLinkId):null)||googleStyleLinks[0]||null;
-    const googleStyleUrl=String(req.query.googleStyleUrl||'') || (resultLink?resultLink.directUrl:'');
+    const googleStyleUrl=String(req.query.googleStyleUrl||'') || (resultLink?buildGoogleStyleShortUrl(resultLink):'');
     const googleOutputType=normalizeGoogleOutputType(req.query.googleOutputType || (resultLink&&resultLink.googleOutputType));
     const googleWrapperLinks=googleStyleUrl?buildGoogleWrapperLinks(googleStyleUrl,req.query.googleStyleCode||(resultLink&&resultLink.shortCode)):null;
     const googleOutputUrl=getGoogleWrapperOutput(googleWrapperLinks,googleOutputType);
@@ -1708,7 +1901,7 @@ app.get('/google-shortlink',authMiddleware,async(req,res)=>{
       availableDomains,domainChoices,baseDomain:BASE_HOST,baseUrl:BASE_URL,googleInput:'',googleConvertedUrl:'',googleShortUrl:'',googleStyleUrl,googleOutputUrl,
       googleStyleOriginal:req.query.googleStyleOriginal||(resultLink&&resultLink.originalUrl)||'',googleStyleDomain:req.query.googleStyleDomain||(resultLink&&resultLink.selectedDomain)||'',
       googleStyleCode:req.query.googleStyleCode||(resultLink&&resultLink.shortCode)||'',createdLinkId:req.query.createdLinkId||(resultLink&&resultLink.id)||null,
-      googleOutputType,googleWrapperLinks,googleStyleLinks,googleAnalytics});
+      googleOutputType,googleStyleLinks,googleAnalytics});
   }catch(err){console.error('Google shortlink page error:',err);res.redirect('/dashboard?error='+encodeURIComponent('Could not open Google Shortlink tool'));}
 });
 
@@ -1966,9 +2159,10 @@ app.get('/qr/:code',async(req,res)=>{
 
     if(!q.rowCount)return res.status(404).json({error:'Short link not found for the selected domain'});
 
-    const link=mapLink(q.rows[0]);
+    const link=attachLinkUrls(mapLink(q.rows[0]));
     const exactDomain=normalizeHost(link.selectedDomain||link.selected_domain||requestedDomain||BASE_HOST);
-    const url=`https://${exactDomain}/${encodeURIComponent(link.shortCode||code)}`;
+    // QR must encode the same selected format shown in Dashboard / My Short Links.
+    const url=link.displayUrl||link.shortUrl||`https://${exactDomain}/${encodeURIComponent(link.shortCode||code)}`;
 
     const qr=await QRCode.toDataURL(url,{
       errorCorrectionLevel:'H',
@@ -2263,15 +2457,18 @@ app.post('/api-access/toggle', authMiddleware, async(req,res)=>{
 // Premium REST API — account-scoped only. Admin endpoints are intentionally not exposed.
 function apiLinkResult(row){
   const link=attachLinkUrls(mapLink(row));
-  const variants=link.linkType==='google_style'?{
-    googleShare:link.googleShareUrl,
-    searchApp:link.searchAppUrl,
-    direct:link.directUrl
-  }:{direct:link.shortUrl};
+  const selectedUrl=link.displayUrl||link.shortUrl;
+  const selectedFormat=link.linkType==='google_style'
+    ? (link.googleOutputType==='search_app'?'searchApp':'googleShare')
+    : (link.linkType==='canva'?'canva':'direct');
+  const primaryFormat=link.linkType==='google_style'?link.googleOutputType:'direct';
+  // Return only the format chosen when this link was created (or last edited).
+  // Do not expose alternate wrapper/direct URLs in the user-facing API payload.
+  const selectedLinks={ [selectedFormat]: selectedUrl };
   return {
     id:link.id,linkType:link.linkType,shortCode:link.shortCode,domain:link.selectedDomain,
-    title:link.title||'',destination:link.originalUrl,shortUrl:link.displayUrl||link.shortUrl,
-    primaryFormat:link.googleOutputType||'direct',links:variants,
+    title:link.title||'',destination:link.originalUrl,shortUrl:selectedUrl,
+    primaryFormat,links:selectedLinks,
     isActive:link.isActive,isExpired:link.isExpired,clicks:link.clicks,
     passwordProtected:link.passwordEnabled,expiresAt:link.expiresAt,createdAt:link.createdAt,updatedAt:link.updatedAt
   };
@@ -2849,8 +3046,8 @@ app.post('/admin/devices/:id/approve',adminMiddleware,async(req,res)=>{
     await client.query("UPDATE user_devices SET status='approved',approved_at=NOW(),approved_by=$1,last_seen=NOW() WHERE id=$2",[ADMIN_EMAIL||'admin',d.id]);
     await client.query('COMMIT');
     await auditAdmin(req,'device_approve','device',d.id,`user=${d.user_id}; device=${d.device_code}; previous approved device revoked`);
-    await notifyUser(d.user_id,'Device approved',`Your device ${d.device_code} is approved. Sign in again from this browser.`, 'success');
-    res.redirect('/admin?success='+encodeURIComponent('Device approved. Any previous approved device was revoked.'));
+    await notifyUser(d.user_id,'Device approved',`Your device ${d.device_code} is approved. This browser will open your account automatically.`, 'success');
+    res.redirect('/admin?success='+encodeURIComponent('Device approved. The user will enter automatically in the same browser. Any previous approved device was revoked.'));
   }catch(e){await client.query('ROLLBACK');res.redirect('/admin?error='+encodeURIComponent(e.message||'Could not approve device'));}finally{client.release();}
 });
 app.post('/admin/devices/:id/revoke',adminMiddleware,async(req,res)=>{
