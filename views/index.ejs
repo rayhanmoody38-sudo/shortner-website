@@ -3273,6 +3273,109 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
 @media(min-width:3400px){.my-links-panel,.google-dedicated-analytics,.dashboard-content{max-width:min(100%,3200px)}.google-link-variant-list .variant-link{font-size:1rem}}
 @media(prefers-reduced-motion:reduce){.google-link-variant-list .variant-link{transition:none}}
 
+
+/* ===== V7.53 PROFILE FILE PICKER + ULTRA-WIDE / 8K RESPONSIVE UI ===== */
+.profile-avatar-upload{
+  width:min(100%,620px);margin:14px auto 0;display:flex;flex-wrap:wrap;
+  justify-content:center;align-items:center;gap:12px;
+}
+.profile-avatar-input{
+  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;
+  margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;
+  white-space:nowrap!important;clip-path:inset(50%)!important;border:0!important;
+}
+.profile-file-picker{
+  width:100%;min-height:88px;position:relative;isolation:isolate;overflow:hidden;
+  display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;align-items:center;gap:13px;
+  padding:14px 16px;border:1px solid rgba(133,153,255,.38);border-radius:17px;
+  color:#eaf1ff!important;background:linear-gradient(135deg,rgba(27,39,75,.94),rgba(16,27,55,.96));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 30px rgba(0,0,0,.18);
+  cursor:pointer;user-select:none;transition:border-color .24s ease,box-shadow .24s ease,transform .24s ease,background .24s ease;
+}
+.profile-file-picker::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(110deg,transparent 18%,rgba(115,147,255,.15) 42%,rgba(104,226,255,.10) 53%,transparent 78%);
+  transform:translateX(-115%);transition:transform .75s cubic-bezier(.2,.7,.2,1);
+}
+.profile-file-picker::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;opacity:0;
+  background:linear-gradient(120deg,#8b5cf6,#4f8cff,#52d9e8,#8b5cf6);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;transition:opacity .25s ease;
+}
+.profile-file-picker:hover,.profile-file-picker:focus-visible{
+  outline:none;border-color:rgba(127,164,255,.9);transform:translateY(-2px);
+  box-shadow:0 0 0 3px rgba(111,128,255,.13),0 16px 38px rgba(0,0,0,.25);
+}
+.profile-file-picker:hover::before,.profile-file-picker:focus-visible::before{transform:translateX(115%)}
+.profile-file-picker:focus-visible::after,.profile-file-picker.has-file::after{opacity:1}
+.profile-file-picker-icon{
+  width:50px;height:50px;display:grid;place-items:center;border-radius:14px;
+  color:#fff;font-size:1.35rem;background:linear-gradient(135deg,#7c5cff,#4287ff);
+  box-shadow:0 8px 22px rgba(94,108,255,.30);animation:profileUploadFloat 3.3s ease-in-out infinite;
+}
+.profile-file-picker-copy{min-width:0;display:flex;flex-direction:column;gap:4px;text-align:left}
+.profile-file-picker-copy strong{font-size:.91rem;font-weight:850;letter-spacing:.01em;color:#f1f5ff!important}
+.profile-file-picker-copy small{font-size:.72rem;color:#a8b8d7!important;line-height:1.35}
+.profile-file-picker-name{max-width:190px;min-width:0;padding:7px 10px;border-radius:9px;
+  color:#aebfdf!important;background:rgba(4,11,28,.42);border:1px solid rgba(147,165,211,.16);
+  font-size:.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.profile-file-picker.has-file .profile-file-picker-name{color:#a9f5d0!important;border-color:rgba(69,220,159,.3);background:rgba(38,195,133,.09)}
+.profile-file-picker-browse{padding:9px 13px;border-radius:10px;color:#fff!important;font-size:.76rem;font-weight:850;
+  background:linear-gradient(135deg,#7259ed,#4c80f8);box-shadow:0 6px 18px rgba(91,101,238,.22);white-space:nowrap}
+.profile-avatar-upload-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap}
+.profile-avatar-upload-actions .btn{min-width:116px;justify-content:center}
+.profile-avatar-upload-note{width:100%;text-align:center;color:var(--text-muted);font-size:.72rem;line-height:1.5}
+@keyframes profileUploadFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-2deg)}}
+@media(max-width:560px){
+  .profile-file-picker{grid-template-columns:42px minmax(0,1fr) auto;gap:9px;padding:12px;min-height:78px}
+  .profile-file-picker-icon{width:40px;height:40px;font-size:1.1rem;border-radius:12px}
+  .profile-file-picker-name{grid-column:2/-1;grid-row:2;max-width:100%;width:100%;text-align:left}
+  .profile-file-picker-browse{grid-column:3;grid-row:1;padding:8px 10px}
+  .profile-file-picker-copy strong{font-size:.82rem}.profile-file-picker-copy small{font-size:.66rem}
+}
+@media(min-width:2560px){
+  html{font-size:clamp(18px,.48vw,24px)}
+  .container,.main-content,.content,.dashboard-container,.dashboard-content,.my-links-panel,.google-dedicated-analytics{
+    max-width:min(90vw,3600px)
+  }
+  .modal-content{max-width:min(820px,76vw);padding:clamp(2rem,1.1vw,3.2rem)}
+  .profile-avatar{width:104px;height:104px;font-size:2.35rem}
+  .profile-file-picker{min-height:104px;grid-template-columns:60px minmax(0,1fr) auto auto;padding:18px 21px}
+  .profile-file-picker-icon{width:58px;height:58px;font-size:1.55rem}
+  .profile-file-picker-copy strong{font-size:1rem}.profile-file-picker-copy small{font-size:.78rem}
+  .profile-file-picker-name{max-width:270px;font-size:.78rem}.profile-file-picker-browse{font-size:.82rem;padding:11px 16px}
+}
+@media(min-width:5000px){
+  html{font-size:clamp(24px,.43vw,31px)}
+  .container,.main-content,.content,.dashboard-container,.dashboard-content,.my-links-panel,.google-dedicated-analytics{
+    max-width:min(88vw,5600px)
+  }
+  .modal-content{max-width:min(1040px,72vw);padding:clamp(2.6rem,.85vw,4.2rem)}
+  .modal-header h2{font-size:clamp(1.5rem,.8vw,2.25rem)}
+  .profile-avatar{width:132px;height:132px;font-size:3rem}
+  .profile-file-picker{min-height:124px;grid-template-columns:74px minmax(0,1fr) auto auto;gap:18px;padding:22px 26px;border-radius:22px}
+  .profile-file-picker-icon{width:70px;height:70px;font-size:1.8rem;border-radius:18px}
+  .profile-file-picker-copy strong{font-size:1.12rem}.profile-file-picker-copy small{font-size:.85rem}
+  .profile-file-picker-name{max-width:360px;font-size:.86rem;padding:10px 13px}
+  .profile-file-picker-browse{font-size:.9rem;padding:13px 19px}
+}
+@media(min-width:6500px){
+  html{font-size:clamp(28px,.42vw,34px)}
+  .container,.main-content,.content,.dashboard-container,.dashboard-content,.my-links-panel,.google-dedicated-analytics{
+    max-width:min(88vw,6800px)
+  }
+  .modal-content{max-width:min(1200px,70vw);padding:3.6rem}
+  .profile-avatar{width:150px;height:150px}
+  .profile-file-picker{min-height:142px;padding:25px 30px}
+  .profile-file-picker-icon{width:80px;height:80px;font-size:2rem}
+  .profile-file-picker-copy strong{font-size:1.2rem}.profile-file-picker-copy small{font-size:.9rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .profile-file-picker,.profile-file-picker::before,.profile-file-picker::after{transition:none!important}
+  .profile-file-picker-icon{animation:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -5626,11 +5729,19 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                     '</div>' +
                     '<div class="profile-display-name">' + (data.displayName || data.firstName || data.username || 'User') + '</div>' +
                     '<div class="profile-username">@' + (data.username || 'username') + '</div>' +
-                '<div class="profile-avatar-upload" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;">' +
-                  '<input id="profileAvatarFile" type="file" accept="image/png" style="max-width:230px;" aria-label="Upload 512 by 512 PNG profile picture">' +
-                  '<button class="btn btn-primary btn-sm" type="button" onclick="uploadProfileAvatar()"><i class="fas fa-upload"></i> Upload PNG</button>' +
-                  (data.profilePhoto ? '<button class="btn btn-secondary btn-sm" type="button" onclick="removeProfileAvatar()">Remove</button>' : '') +
-                  '<small style="width:100%;color:var(--text-muted);">PNG only · 512 × 512 pixels · maximum 1 MB</small>' +
+                '<div class="profile-avatar-upload">' +
+                  '<input class="profile-avatar-input" id="profileAvatarFile" type="file" accept="image/png" onchange="profileAvatarFileChanged(this)" aria-label="Choose a 512 by 512 PNG profile picture">' +
+                  '<label class="profile-file-picker" id="profileAvatarPicker" for="profileAvatarFile" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('profileAvatarFile').click();}">' +
+                    '<span class="profile-file-picker-icon"><i class="fas fa-cloud-upload-alt"></i></span>' +
+                    '<span class="profile-file-picker-copy"><strong>Choose Profile PNG</strong><small>512 × 512 · PNG · Max 1 MB</small></span>' +
+                    '<span class="profile-file-picker-name" id="profileAvatarFileName">No file selected</span>' +
+                    '<span class="profile-file-picker-browse">Browse</span>' +
+                  '</label>' +
+                  '<div class="profile-avatar-upload-actions">' +
+                    '<button id="profileAvatarUploadBtn" class="btn btn-primary btn-sm" type="button" onclick="uploadProfileAvatar()"><i class="fas fa-upload"></i> Upload PNG</button>' +
+                    (data.profilePhoto ? '<button class="btn btn-secondary btn-sm" type="button" onclick="removeProfileAvatar()">Remove</button>' : '') +
+                  '</div>' +
+                  '<small class="profile-avatar-upload-note">PNG only · 512 × 512 pixels · maximum 1 MB</small>' +
                 '</div>' +
                 '</div>' +
                 '<div class="profile-field">' +
@@ -5707,6 +5818,14 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 '<div class="modal-actions">' +
                     '<button class="btn btn-secondary" onclick="closeProfileModal()"><i class="fas fa-times"></i> Close</button>' +
                 '</div>';
+        }
+
+        function profileAvatarFileChanged(input) {
+            var picker = document.getElementById('profileAvatarPicker');
+            var name = document.getElementById('profileAvatarFileName');
+            var file = input && input.files && input.files[0];
+            if (name) name.textContent = file ? file.name : 'No file selected';
+            if (picker) picker.classList.toggle('has-file', !!file);
         }
 
         async function uploadProfileAvatar() {
