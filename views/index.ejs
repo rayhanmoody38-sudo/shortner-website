@@ -2422,6 +2422,17 @@
             line-height:1.5;
         }
         .google-style-success-note i{color:#FFE08A!important;margin-top:.12rem}
+        .google-link-variant-list{display:grid;gap:.5rem;margin:.75rem 0}
+        .google-link-variant-list>div{display:grid;grid-template-columns:115px minmax(0,1fr) auto;align-items:center;gap:.55rem;padding:.62rem .72rem;border:1px solid rgba(126,223,255,.13);border-radius:11px;background:rgba(255,255,255,.025);min-width:0}
+        .google-link-variant-list span{font-size:.65rem;font-weight:800;color:#9fc9ff}
+        .google-link-variant-list code{font-size:.66rem;line-height:1.45;word-break:break-all;color:#dbeafe;min-width:0}
+        .google-saved-variants{margin:.75rem 0;padding:.75rem;border:1px solid rgba(126,223,255,.18);border-radius:13px;background:rgba(36,57,96,.22)}
+        .google-saved-variants>summary{cursor:pointer;font-size:.78rem;font-weight:800;color:#9edcff;list-style:none}
+        .google-saved-variants>summary::-webkit-details-marker{display:none}
+        .google-link-edit-form{display:grid;gap:.55rem;margin-top:.65rem;padding-top:.7rem;border-top:1px solid rgba(255,255,255,.08)}
+        .google-link-edit-form>label{font-size:.68rem;font-weight:800;color:var(--text-muted)}
+        .google-link-edit-form .google-output-options{margin-bottom:.2rem}
+        @media(max-width:700px){.google-link-variant-list>div{grid-template-columns:1fr auto}.google-link-variant-list code{grid-column:1/-1;grid-row:2}.google-link-variant-list button{grid-column:2;grid-row:1}}
         @media(max-width:700px){
             .google-style-details-grid{grid-template-columns:1fr}
             .google-style-detail-wide{grid-column:auto}
@@ -3887,7 +3898,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
 
                 <% if (typeof links !== 'undefined' && links && links.length > 0) { %>
                     <% links.forEach(function(link) { 
-                        var linkUrl = link.shortUrl || '';
+                        var linkUrl = link.displayUrl || link.shortUrl || '';
                         var linkId = link.id || link._id || '';
                         var linkCode = link.shortCode || '';
                         var linkOriginal = link.originalUrl || '';
@@ -3897,7 +3908,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                         var isExpired = link.isExpired || false;
                         var isActive = link.isActive !== undefined ? link.isActive : true;
                     %>
-                        <div class="link-card">
+                        <div class="link-card" id="dashboard-link-<%= linkId %>">
                             <div class="link-top">
                                 <div>
                                     <a href="<%= linkUrl %>" target="_blank" rel="noopener noreferrer" class="link-url">🔗 <%= linkUrl %></a>
@@ -3922,13 +3933,24 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                                     <span class="badge badge-active">✅ Active</span>
                                 <% } %>
                             </div>
+                            <% if (link.linkType === 'google_style') { %>
+                                <div class="google-link-variant-list" aria-label="Available short link formats">
+                                    <div><span>Google Share</span><code><a href="<%= link.googleShareUrl %>" target="_blank" rel="noopener noreferrer"><%= link.googleShareUrl %></a></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">📋 Copy</button></div>
+                                    <div><span>Search.app</span><code><a href="<%= link.searchAppUrl %>" target="_blank" rel="noopener noreferrer"><%= link.searchAppUrl %></a></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">📋 Copy</button></div>
+                                    <div><span>Main / Direct</span><code><a href="<%= link.directUrl %>" target="_blank" rel="noopener noreferrer"><%= link.directUrl %></a></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">📋 Copy</button></div>
+                                </div>
+                            <% } %>
                             <div class="link-actions">
-                                <form action="/update-link/<%= linkId %>" method="POST" class="edit-form">
-                                    <input type="url" name="newUrl" placeholder="Enter new URL" required>
-                                    <div class="edit-actions">
-                                        <button type="submit" class="btn btn-warning btn-sm">✏️ Update</button>
-                                    </div>
-                                </form>
+                                <% if (link.linkType === 'google_style') { %>
+                                    <a class="btn btn-warning btn-sm" href="/my-links#link-<%= linkId %>">✏️ Edit destination / wrapper</a>
+                                <% } else { %>
+                                    <form action="/update-link/<%= linkId %>" method="POST" class="edit-form">
+                                        <input type="url" name="newUrl" placeholder="Enter new URL" required>
+                                        <div class="edit-actions">
+                                            <button type="submit" class="btn btn-warning btn-sm">✏️ Update</button>
+                                        </div>
+                                    </form>
+                                <% } %>
                                 <details class="auto-update-box" <%= link.autoUpdateEnabled ? 'open' : '' %>>
                                   <summary>⚡ Automatic Link Update <%= link.autoUpdateEnabled ? '• ON' : '' %></summary>
                                   <form action="/links/<%= linkId %>/auto-update" method="POST" class="auto-update-form">
@@ -4041,14 +4063,35 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 <div class="my-links-panel-title"><h2>Your Links</h2><span><%= (links||[]).length %> saved</span></div>
                 <% if (links && links.length) { %>
                     <% links.forEach(function(link){ %>
-                        <div class="link-card my-link-owned-card">
+                        <div class="link-card my-link-owned-card" id="link-<%= link.id %>">
                             <div class="link-top">
-                                <div style="min-width:0;flex:1;"><a class="link-url" href="<%= link.shortUrl %>" target="_blank" rel="noopener noreferrer"><%= link.shortUrl %></a><div class="link-original"><%= link.originalUrl %></div></div>
-                                <div class="my-link-quick-actions"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.shortUrl %>"><i class="fas fa-copy"></i> Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')"><i class="fas fa-qrcode"></i> QR</button></div>
+                                <div style="min-width:0;flex:1;"><a class="link-url" href="<%= link.displayUrl||link.shortUrl %>" target="_blank" rel="noopener noreferrer"><%= link.displayUrl||link.shortUrl %></a><div class="link-original"><%= link.originalUrl %></div></div>
+                                <div class="my-link-quick-actions"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.displayUrl||link.shortUrl %>"><i class="fas fa-copy"></i> Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')"><i class="fas fa-qrcode"></i> QR</button></div>
                             </div>
                             <div class="link-meta"><span><i class="fas fa-arrow-pointer"></i> <%= link.clicks || 0 %> clicks</span><span><i class="fas fa-globe"></i> <%= link.selectedDomain %></span><% if(link.linkType==='google_style'){ %><span class="badge badge-active"><i class="fab fa-google"></i> Google Style</span><% } %><% if(link.passwordEnabled){ %><span><i class="fas fa-lock"></i> Password</span><% } %><span class="badge <%= link.isActive ? 'badge-active' : 'badge-inactive' %>"><%= link.isActive ? 'Active' : 'Disabled' %></span></div>
                             <div class="link-actions">
-                                <form action="/links/<%= link.id %>/update" method="POST" class="edit-form"><input type="url" name="originalUrl" value="<%= link.originalUrl %>" required><button class="btn btn-sm btn-secondary" type="submit"><i class="fas fa-pen"></i> Update</button></form>
+                                <% if(link.linkType==='google_style'){ %>
+                                  <details class="google-saved-variants" open>
+                                    <summary>🔗 Google Share / Search.app — View & Edit All 3 Links</summary>
+                                    <div class="google-link-variant-list">
+                                      <div><span>Google Share</span><code><%= link.googleShareUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button></div>
+                                      <div><span>Search.app</span><code><%= link.searchAppUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button></div>
+                                      <div><span>Main / Direct Link</span><code><%= link.directUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button></div>
+                                    </div>
+                                    <form action="/links/<%= link.id %>/update" method="POST" class="edit-form google-link-edit-form">
+                                      <label>Change Destination URL</label>
+                                      <input type="text" inputmode="url" name="originalUrl" value="<%= link.originalUrl %>" required>
+                                      <label>Choose which wrapper appears as the main link</label>
+                                      <div class="google-output-options">
+                                        <label class="google-output-option"><input type="radio" name="outputType" value="google_share" <%= link.googleOutputType!=='search_app'?'checked':'' %>><span class="google-output-option-copy"><strong>🌐 Google Share</strong><small>Make this the primary link</small></span></label>
+                                        <label class="google-output-option"><input type="radio" name="outputType" value="search_app" <%= link.googleOutputType==='search_app'?'checked':'' %>><span class="google-output-option-copy"><strong>🔎 Search.app</strong><small>Make this the primary link</small></span></label>
+                                      </div>
+                                      <button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save Edit</button>
+                                    </form>
+                                  </details>
+                                <% } else { %>
+                                  <form action="/links/<%= link.id %>/update" method="POST" class="edit-form"><input type="url" name="originalUrl" value="<%= link.originalUrl %>" required><button class="btn btn-sm btn-secondary" type="submit"><i class="fas fa-pen"></i> Update</button></form>
+                                <% } %>
                                 <details class="auto-update-box" <%= link.autoUpdateEnabled ? 'open' : '' %>><summary>⚡ Automatic Link Update <%= link.autoUpdateEnabled ? '• ON' : '' %></summary><form action="/links/<%= link.id %>/auto-update" method="POST" class="auto-update-form"><input type="hidden" name="returnTo" value="/my-links"><input type="url" name="autoUpdateUrl" value="<%= link.autoUpdateUrl || '' %>" placeholder="Next destination URL" required><input type="number" name="autoUpdateThreshold" min="1" max="1000000" value="<%= link.autoUpdateThreshold || 20 %>" placeholder="Clicks" required><button class="btn btn-primary btn-sm" type="submit">⚡ Save Auto Update</button></form><% if(link.autoUpdateEnabled){ %><div class="auto-update-status">Progress: <strong><%= Math.max(0,Number(link.clicks||0)-Number(link.autoUpdateStartClicks||0)) %>/<%= link.autoUpdateThreshold %></strong> new real clicks</div><form action="/links/<%= link.id %>/auto-update/disable" method="POST"><input type="hidden" name="returnTo" value="/my-links"><button class="btn btn-danger btn-sm" type="submit">Disable Auto Update</button></form><% } %></details>
                                 <div class="btn-group"><a class="btn btn-sm btn-primary" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a><form action="/links/<%= link.id %>/toggle" method="POST"><button class="btn btn-sm btn-secondary" type="submit"><%= link.isActive ? 'Disable' : 'Enable' %></button></form><form action="/links/<%= link.id %>/delete" method="POST" onsubmit="return confirm('Delete this short link?')"><button class="btn btn-sm btn-danger" type="submit"><i class="fas fa-trash"></i> Delete</button></form></div>
                             </div>
@@ -4282,7 +4325,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             <div class="brand-center">
               <div class="google-tool-icon">G</div>
               <h1>Google Shortlink</h1>
-              <p>Paste any destination URL and choose a Google Share or Search.app short-link format. Existing Google links can still be converted below.</p>
+              <p>Create Google Share or Search.app links from any URL. Every generated link is saved and stays available in My Short Links and Dashboard.</p>
             </div>
 
 
@@ -4373,15 +4416,10 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                       <strong id="searchAppOutput"><%= googleWrapperLinks.searchAppUrl %></strong>
                       <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard(document.getElementById('searchAppOutput').textContent)"><i class="fas fa-copy"></i> Copy Search.app</button>
                     </div>
-                    <div class="google-style-detail google-style-detail-wide">
-                      <span>Your Website Redirect Bridge</span>
-                      <strong id="googleBridgeOutput"><%= googleStyleUrl %></strong>
-                      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard(document.getElementById('googleBridgeOutput').textContent)"><i class="fas fa-copy"></i> Copy Direct Link</button>
-                    </div>
                   </div>
                   <div class="google-api-note">
                     <i class="fas fa-circle-info"></i>
-                    <span>The selected format is shown above. Both options use the same short link saved on your domain; opening the wrapper depends on Google/Search.app handling that URL. Your own-domain redirect bridge is provided as a direct fallback.</span>
+                    <span>The selected Google Share or Search.app format is shown above. Both wrapper links are saved against the same redirect record, so you can always find all formats later in My Short Links and Dashboard.</span>
                   </div>
                 <% } %>
 
@@ -4419,41 +4457,27 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             </div>
 
             <div class="glass-card google-convert-card">
-              <div class="google-step"><span>1</span><div><strong>Paste Google Share URL</strong><small>Example: https://share.google/XXXXXXXX</small></div></div>
-              <form method="POST" action="/google-shortlink/convert">
-                <div class="form-group"><input class="form-control" type="url" name="googleUrl" required value="<%= typeof googleInput!=='undefined'?googleInput:'' %>" placeholder="https://share.google/XXXXXXXX"></div>
-                <button class="btn btn-primary google-convert-btn"><i class="fas fa-wand-magic-sparkles"></i> Convert URL</button>
+              <div class="google-step"><span>2</span><div><strong>Create Google Share / Search.app Link (No Domain Picker)</strong><small>Paste any destination URL. Choose Google Share or Search.app; the result is saved automatically.</small></div></div>
+              <form method="POST" action="/google-shortlink/create-style">
+                <input type="hidden" name="domain" value="<%= baseDomain %>">
+                <div class="form-group">
+                  <label>Destination URL</label>
+                  <input class="form-control" type="text" inputmode="url" name="originalUrl" autocomplete="url" required placeholder="https://example.com/your-long-url">
+                </div>
+                <div class="form-group">
+                  <label>Choose Short Link Type</label>
+                  <div class="google-output-options">
+                    <label class="google-output-option"><input type="radio" name="outputType" value="google_share" checked><span class="google-output-option-copy"><strong>🌐 Google Share</strong><small>Google Share wrapper format</small></span></label>
+                    <label class="google-output-option"><input type="radio" name="outputType" value="search_app"><span class="google-output-option-copy"><strong>🔎 Search.app</strong><small>Search.app wrapper format</small></span></label>
+                  </div>
+                </div>
+                <button class="btn btn-primary google-convert-btn"><i class="fas fa-wand-magic-sparkles"></i> Create Selected Google / Search.app Link</button>
               </form>
-
               <div class="google-api-note">
                 <i class="fas fa-circle-info"></i>
-                <span><strong>Important:</strong> Google creates the <code>share.google</code>/<code>search.app</code> token inside the Google app. This website does not invent a fake Google token. Paste a real Google-generated link here, then create your branded short link.</span>
+                <span>Only the selected Google or Search.app wrapper is shown as the main result here. Your website's redirect record is stored securely in PostgreSQL; the Direct Link and both wrapper formats remain available from My Short Links and Dashboard.</span>
               </div>
             </div>
-
-            <% if (typeof googleConvertedUrl!=='undefined' && googleConvertedUrl) { %>
-              <div class="glass-card google-output-card">
-                <div class="google-step"><span>2</span><div><strong>Converted Google URL</strong><small>Ready to copy or shorten on your domain.</small></div></div>
-                <div class="google-result-box">
-                  <code id="googleConvertedOutput"><%= googleConvertedUrl %></code>
-                  <button type="button" class="btn btn-secondary" onclick="copyToClipboard(document.getElementById('googleConvertedOutput').textContent)">Copy</button>
-                </div>
-
-                <div class="google-step" style="margin-top:1.2rem;"><span>3</span><div><strong>Shorten on THIS PERSON IS BRAND</strong><small>Your normal plan/domain rules still apply.</small></div></div>
-                <form method="POST" action="/shorten">
-                  <input type="hidden" name="originalUrl" value="<%= googleConvertedUrl %>">
-                  <div class="google-domain-grid">
-                    <div class="form-group"><label>Short Domain</label><select class="form-control" name="domain" required>
-                      <% (domainChoices||[]).forEach(function(d){ %>
-                        <option value="<%= d.domain %>" <%= d.selectable?'':'disabled' %>><%= d.domain %><%= d.selectable?'':(d.planRestricted?' — Premium Only':(d.maintenance?' — Maintenance':' — Unavailable')) %></option>
-                      <% }); %>
-                    </select></div>
-                    <div class="form-group"><label>Custom Path (optional)</label><input class="form-control" name="customSlug" placeholder="google-link"></div>
-                  </div>
-                  <button class="btn btn-primary google-convert-btn"><i class="fas fa-link"></i> Create My Short Link</button>
-                </form>
-              </div>
-            <% } %>
           </div>
         <% } %>
 
@@ -4562,9 +4586,9 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
 <% } %>
                 <div class="glass-card" style="margin-bottom:2rem;"><h3 style="margin-bottom:.5rem;">👁️ Social Preview</h3><p style="color:var(--text-muted);font-size:.9rem;">Supported social crawlers see your short-domain title and a light description; normal visitors still redirect immediately.</p><div style="margin-top:1rem;background:#fff;color:#222;border-radius:14px;overflow:hidden;max-width:560px;box-shadow:var(--shadow);"><div style="height:130px;background:linear-gradient(135deg,#111827,#312e81);display:flex;align-items:center;justify-content:center;color:#fff;font-size:2.3rem;">🔗</div><div style="padding:1rem;"><div style="font-size:.75rem;text-transform:uppercase;color:#777;"><%= typeof baseDomain !== 'undefined' ? baseDomain : 'thispersonisbrandshortner.com' %></div><strong style="display:block;margin:.25rem 0;"><%= typeof baseDomain !== 'undefined' ? baseDomain : 'thispersonisbrandshortner.com' %></strong><span style="font-size:.85rem;color:#666;">Fast, clean and secure short links powered by THIS PERSON IS BRAND.</span></div></div></div>
                 <h2 style="margin-bottom:1rem;">Recent Short Links</h2>
-                <% if (typeof links !== 'undefined' && links && links.length) { %><% links.forEach(function(link) { %><div class="link-card"><div class="link-top"><div><a class="link-url" href="<%= link.shortUrl %>" target="_blank">🔗 <%= link.shortUrl %></a><div class="link-original">→ <%= link.originalUrl %></div></div><div style="display:flex;gap:.4rem;flex-wrap:wrap;"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.shortUrl %>">📋 Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')">📱 QR</button><a class="btn btn-primary btn-sm" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a></div></div><div class="link-meta"><span>👁️ <%= link.clicks || 0 %> clicks</span><span>🌐 <%= link.selectedDomain || (typeof baseDomain !== 'undefined' ? baseDomain : '') %></span><% if(link.passwordEnabled){ %><span>🔒 Password</span><% } %></div></div><% }); %><% } else { %><div class="glass-card" style="text-align:center;color:var(--text-muted);">No links yet. Create your first one above.</div><% } %>
-            
-            
+                <% if (typeof links !== 'undefined' && links && links.length) { %><% links.forEach(function(link) { var primaryLink=link.displayUrl||link.shortUrl; %><div class="link-card"><div class="link-top"><div style="min-width:0;"><a class="link-url" href="<%= primaryLink %>" target="_blank" rel="noopener">🔗 <%= primaryLink %></a><div class="link-original">→ <%= link.originalUrl %></div></div><div style="display:flex;gap:.4rem;flex-wrap:wrap;"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= primaryLink %>">📋 Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')">📱 QR</button><a class="btn btn-primary btn-sm" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a><% if(link.linkType==='google_style'){ %><a class="btn btn-secondary btn-sm" href="/my-links#link-<%= link.id %>">✏️ Edit & Links</a><% } %></div></div><div class="link-meta"><span>👁️ <%= link.clicks || 0 %> clicks</span><span>🌐 <%= link.selectedDomain || (typeof baseDomain !== 'undefined' ? baseDomain : '') %></span><% if(link.linkType==='google_style'){ %><span class="badge badge-active">Google / Search.app</span><% } %><% if(link.passwordEnabled){ %><span>🔒 Password</span><% } %></div><% if(link.linkType==='google_style'){ %><div class="google-link-variant-list"><div><span>Google Share</span><code><%= link.googleShareUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button></div><div><span>Search.app</span><code><%= link.searchAppUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button></div><div><span>Main / Direct Link</span><code><%= link.directUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button></div></div><% } %></div><% }); %><% } else { %><div class="glass-card" style="text-align:center;color:var(--text-muted);">No links yet. Create your first one above.</div><% } %>
+                
+                
 <div class="google-dedicated-analytics">
   <div class="glass-card google-analytics-summary-card">
     <div class="google-saved-head">
@@ -4639,7 +4663,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
           <div class="google-own-link-head">
             <div class="google-own-link-main">
               <div class="google-style-output-label">GOOGLE STYLE SHORT LINK</div>
-              <a class="google-saved-url" href="<%= link.shortUrl %>" target="_blank" rel="noopener"><%= link.shortUrl %></a>
+              <a class="google-saved-url" href="<%= link.displayUrl||link.shortUrl %>" target="_blank" rel="noopener"><%= link.displayUrl||link.shortUrl %></a>
               <div class="google-saved-original">→ <%= link.originalUrl %></div>
             </div>
             <div class="per-link-badges">
@@ -4655,16 +4679,15 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             <span>📅 <span class="link-date" data-date="<%= link.createdAt %>"><%= link.createdAt %></span></span>
           </div>
 
-          <% var wrapperLinksForSaved={
-            googleShareUrl:'https://www.google.com/share.google?q='+encodeURIComponent(link.shortCode)+'&link='+encodeURIComponent(link.shortUrl),
-            searchAppUrl:'https://search.app/?link='+encodeURIComponent(link.shortUrl)
-          }; %>
+          <div class="google-link-variant-list">
+            <div><span>Google Share</span><code><%= link.googleShareUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button></div>
+            <div><span>Search.app</span><code><%= link.searchAppUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button></div>
+            <div><span>Main / Direct Link</span><code><%= link.directUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button></div>
+          </div>
           <div class="google-saved-actions">
-            <button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.shortUrl %>"><i class="fas fa-copy"></i> Copy</button>
-            <a class="btn btn-secondary btn-sm" href="<%= link.shortUrl %>" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> Open</a>
-            <button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')"><i class="fas fa-qrcode"></i> QR</button>
-            <button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= wrapperLinksForSaved.googleShareUrl %>">Google Share</button>
-            <button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= wrapperLinksForSaved.searchAppUrl %>">Search.app</button>
+            <button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.displayUrl||link.shortUrl %>"><i class="fas fa-copy"></i> Copy Selected</button>
+            <a class="btn btn-secondary btn-sm" href="<%= link.displayUrl||link.shortUrl %>" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> Open Selected</a>
+            <a class="btn btn-primary btn-sm" href="/my-links#link-<%= link.id %>"><i class="fas fa-pen"></i> Edit</a>
             <a class="btn btn-primary btn-sm" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a>
           </div>
         </div>
