@@ -1573,7 +1573,7 @@ async function setX(k,v,by='system'){await pool.query(`INSERT INTO site_settings
 async function saveXToken(j,by){if(j.access_token)await setX('x_access_token',j.access_token,by);if(j.refresh_token)await setX('x_refresh_token',j.refresh_token,by);if(j.expires_in)await setX('x_token_expires_at',new Date(Date.now()+Number(j.expires_in)*1000).toISOString(),by);}
 async function getValidXToken(){if(!xConfigured())throw new Error('X API is not configured.');let x=await getXSettings();const ex=Date.parse(x.x_token_expires_at||'');if(x.x_access_token&&Number.isFinite(ex)&&ex>Date.now()+60000)return x.x_access_token;if(!x.x_refresh_token)throw new Error('No X account connected.');const basic=Buffer.from(`${X_CLIENT_ID}:${X_CLIENT_SECRET}`).toString('base64');const body=new URLSearchParams({grant_type:'refresh_token',refresh_token:x.x_refresh_token,client_id:X_CLIENT_ID});const r=await fetch(X_TOKEN_URL,{method:'POST',headers:{Authorization:`Basic ${basic}`,'Content-Type':'application/x-www-form-urlencoded'},body});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.detail||j.title||'X token refresh failed');await saveXToken(j,'auto-refresh');x=await getXSettings();return x.x_access_token;}
 function isCanvaUrl(v){try{const u=new URL(v);const host=u.hostname.toLowerCase();return host==='canva.com'||host==='www.canva.com'||host==='canva.site'||host==='www.canva.site'||host.endsWith('.canva.site')}catch(_){return false}}
-async function createToolLink(userId,originalUrl,domain,customSlug,type){let c;try{const d=normalizeHost(domain||BASE_HOST);if(!(await getEnabledDomains()).map(normalizeHost).includes(d))throw new Error('Selected domain is unavailable.');const bad=validateDestinationUrl(originalUrl);if(bad)throw new Error(bad);c=await pool.connect();await c.query('BEGIN');const ur=await c.query('SELECT * FROM users WHERE id=$1 FOR UPDATE',[userId]);if(!ur.rowCount)throw new Error('User not found');const u=mapUser(ur.rows[0]);if(!u.isPremium)throw new Error('Premium feature only.');let code=String(customSlug||'').trim();if(code){if(!/^[A-Za-z0-9_-]{2,80}$/.test(code))throw new Error('Invalid custom code');const ex=await c.query('SELECT 1 FROM links WHERE selected_domain=$1 AND short_code=$2',[d,code]);if(ex.rowCount)throw new Error('Code already exists');}else{for(let i=0;i<20;i++){const g=generateShortCode();const ex=await c.query('SELECT 1 FROM links WHERE selected_domain=$1 AND short_code=$2',[d,g]);if(!ex.rowCount){code=g;break}}if(!code)throw new Error('Could not generate code');}const q=await c.query(`INSERT INTO links(user_id,selected_domain,original_url,short_code,custom_slug,link_type) VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,[userId,d,originalUrl,code,customSlug||null,type]);await c.query('UPDATE users SET total_links=total_links+1,lifetime_links_created=lifetime_links_created+1 WHERE id=$1',[userId]);await c.query('COMMIT');return mapLink(q.rows[0]);}catch(e){if(c)try{await c.query('ROLLBACK')}catch(_){};throw e}finally{if(c)c.release();}}
+async function createToolLink(userId,originalUrl,domain,customSlug,type){let c;try{const d=normalizeHost(domain||BASE_HOST);if(!(await getEnabledDomains()).map(normalizeHost).includes(d))throw new Error('Selected domain is unavailable.');const bad=validateDestinationUrl(originalUrl);if(bad)throw new Error(bad);c=await pool.connect();await c.query('BEGIN');const ur=await c.query('SELECT * FROM users WHERE id=$1 FOR UPDATE',[userId]);if(!ur.rowCount)throw new Error('User not found');const u=mapUser(ur.rows[0]);if(!u.isPremium)throw new Error('Premium feature only.');let code=String(customSlug||'').trim();if(code){if(!/^[A-Za-z0-9_-]{2,80}$/.test(code))throw new Error('Invalid custom code');const ex=await c.query('SELECT 1 FROM links WHERE selected_domain=$1 AND short_code=$2',[d,code]);if(ex.rowCount)throw new Error('Code already exists');}else{for(let i=0;i<20;i++){const g=generateShortCode();const ex=await c.query('SELECT 1 FROM links WHERE selected_domain=$1 AND short_code=$2',[d,g]);if(!ex.rowCount){code=g;break}}if(!code)throw new Error('Could not generate code');}const q=await c.query(`INSERT INTO links(user_id,selected_domain,original_url,short_code,custom_slug,link_type) VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,[userId,d,originalUrl,code,customSlug||null,type]);await c.query('UPDATE users SET total_links=total_links+1,lifetime_links_created=lifetime_links_created+1 WHERE id=$1',[userId]);await c.query('COMMIT');setCachedRedirect(d,code,q.rows[0]);return mapLink(q.rows[0]);}catch(e){if(c)try{await c.query('ROLLBACK')}catch(_){};throw e}finally{if(c)c.release();}}
 
 
 app.get('/x-shortlink',authMiddleware,async(req,res)=>{try{if((await isToolMaintenanceOn('x')) && !(await getAdminState(req)))return res.status(503).send(toolMaintenanceHtml('x'));const u=await getUserById(req.user.id);if(!u.isPremium)return res.redirect('/plans?error='+encodeURIComponent('X Shortlink is available to Premium users only.'));const active=await getActiveOnlineUsers(),choices=getDomainChoicesForUser(u,await getDomainChoices()),x=await getXSettings();res.render('index',{page:'x-shortlink',user:u,onlineUsers:active.length,onlineUserList:active.map(v=>({name:v.displayName||v.username||'User'})),countries,error:req.query.error||null,success:req.query.success||null,info:null,shortUrl:null,customDomains:choices.filter(v=>v.selectable).map(v=>v.domain).filter(v=>v!==normalizeHost(BASE_HOST)),availableDomains:choices.filter(v=>v.selectable).map(v=>v.domain),domainChoices:choices,baseDomain:BASE_HOST,baseUrl:BASE_URL,xConfigured:xConfigured(),xConnected:!!x.x_access_token,xUsername:x.x_username,xOutput:req.query.xOutput||'',xOriginal:req.query.xOriginal||''});}catch(e){res.redirect('/dashboard?error='+encodeURIComponent('Could not open X tool'));}});
@@ -1707,6 +1707,7 @@ app.post('/google-shortlink/create-style',authMiddleware,async(req,res)=>{
 
     await client.query('COMMIT');
 
+    setCachedRedirect(requestedDomain,shortCode,q.rows[0]);
     const link=mapLink(q.rows[0]);
     const googleStyleUrl=buildGoogleStyleShortUrl(link);
     const googleWrapperLinks=buildGoogleWrapperLinks(googleStyleUrl,shortCode);
@@ -1826,6 +1827,7 @@ app.post('/shorten',authMiddleware,async(req,res)=>{
 
     await client.query('COMMIT');
 
+    setCachedRedirect(requestedDomain,shortCode,q.rows[0]);
     const link=mapLink(q.rows[0]);
     const shortUrl=buildShortUrl(link);
     await notifyUser(req.user.id,'Short link created',`${shortUrl} was created successfully.`,'success');
@@ -1903,10 +1905,11 @@ app.post('/links/:id/update',authMiddleware,async(req,res)=>{
     const q=await pool.query(
       `UPDATE links SET original_url=$1,
        google_output_type=CASE WHEN link_type='google_style' THEN $2 ELSE google_output_type END,
-       updated_at=NOW() WHERE id=$3 AND user_id=$4 RETURNING id`,
+       updated_at=NOW() WHERE id=$3 AND user_id=$4 RETURNING id,selected_domain,short_code`,
       [newUrl,outputType,id,req.user.id]
     );
     if(!q.rowCount)return res.redirect('/my-links?error='+encodeURIComponent('Link not found or you do not own this link'));
+    invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);
 
     await notifyUser(req.user.id,'Short link updated','Your destination URL and available wrapper preference were updated successfully.','success');
     res.redirect('/my-links?success='+encodeURIComponent('Link updated successfully!')+'#link-'+id);
@@ -1950,10 +1953,11 @@ app.post('/links/:id/toggle',authMiddleware,async(req,res)=>{
   try{
     const id=Number(req.params.id);
     const q=await pool.query(
-      'UPDATE links SET is_active=NOT is_active,updated_at=NOW() WHERE id=$1 AND user_id=$2 RETURNING id,is_active',
+      'UPDATE links SET is_active=NOT is_active,updated_at=NOW() WHERE id=$1 AND user_id=$2 RETURNING id,is_active,selected_domain,short_code',
       [id,req.user.id]
     );
     if(!q.rowCount)return res.redirect('/my-links?error='+encodeURIComponent('Link not found or you do not own this link'));
+    invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);
     res.redirect('/my-links?success='+encodeURIComponent(q.rows[0].is_active?'Link enabled successfully!':'Link disabled successfully!'));
   }catch(e){
     console.error('User link toggle error:',e);
@@ -1965,10 +1969,11 @@ app.post('/links/:id/delete',authMiddleware,async(req,res)=>{
   try{
     const id=Number(req.params.id);
     const q=await pool.query(
-      'DELETE FROM links WHERE id=$1 AND user_id=$2 RETURNING id',
+      'DELETE FROM links WHERE id=$1 AND user_id=$2 RETURNING id,selected_domain,short_code',
       [id,req.user.id]
     );
     if(!q.rowCount)return res.redirect('/my-links?error='+encodeURIComponent('Link not found or you do not own this link'));
+    invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);
     await pool.query('UPDATE users SET total_links=GREATEST(total_links-1,0) WHERE id=$1',[req.user.id]);
     res.redirect('/my-links?success='+encodeURIComponent('Link deleted successfully!'));
   }catch(e){
@@ -1983,16 +1988,17 @@ app.post('/update-link/:id',authMiddleware,async(req,res)=>{
     if(!newUrl)return res.redirect('/dashboard?error='+encodeURIComponent('Please enter a URL'));
     const unsafe=validateDestinationUrl(newUrl);
     if(unsafe)return res.redirect('/dashboard?error='+encodeURIComponent(unsafe));
-    const q=await pool.query('UPDATE links SET original_url=$1,updated_at=NOW() WHERE id=$2 AND user_id=$3 RETURNING id',[newUrl,Number(req.params.id),req.user.id]);
+    const q=await pool.query('UPDATE links SET original_url=$1,updated_at=NOW() WHERE id=$2 AND user_id=$3 RETURNING id,selected_domain,short_code',[newUrl,Number(req.params.id),req.user.id]);
     if(!q.rowCount)return res.redirect('/dashboard?error='+encodeURIComponent('Link not found'));
+    invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);
     res.redirect('/dashboard?success='+encodeURIComponent('Link updated successfully!'));
   }catch(e){res.redirect('/dashboard?error='+encodeURIComponent('Failed to update link'));}
 });
 app.post('/toggle-link/:id',authMiddleware,async(req,res)=>{
-  try{const q=await pool.query('UPDATE links SET is_active=NOT is_active,updated_at=NOW() WHERE id=$1 AND user_id=$2 RETURNING id',[Number(req.params.id),req.user.id]);if(!q.rowCount)return res.redirect('/dashboard?error='+encodeURIComponent('Link not found'));res.redirect('/dashboard?success='+encodeURIComponent('Link toggled successfully!'));}catch(e){res.redirect('/dashboard?error='+encodeURIComponent('Failed to toggle link'));}
+  try{const q=await pool.query('UPDATE links SET is_active=NOT is_active,updated_at=NOW() WHERE id=$1 AND user_id=$2 RETURNING id,selected_domain,short_code',[Number(req.params.id),req.user.id]);if(!q.rowCount)return res.redirect('/dashboard?error='+encodeURIComponent('Link not found'));invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);res.redirect('/dashboard?success='+encodeURIComponent('Link toggled successfully!'));}catch(e){res.redirect('/dashboard?error='+encodeURIComponent('Failed to toggle link'));}
 });
 app.post('/delete-link/:id',authMiddleware,async(req,res)=>{
-  try{const q=await pool.query('DELETE FROM links WHERE id=$1 AND user_id=$2 RETURNING id',[Number(req.params.id),req.user.id]);if(!q.rowCount)return res.redirect('/dashboard?error='+encodeURIComponent('Link not found'));await pool.query('UPDATE users SET total_links=GREATEST(total_links-1,0) WHERE id=$1',[req.user.id]);res.redirect('/dashboard?success='+encodeURIComponent('Link deleted successfully!'));}catch(e){res.redirect('/dashboard?error='+encodeURIComponent('Failed to delete link'));}
+  try{const q=await pool.query('DELETE FROM links WHERE id=$1 AND user_id=$2 RETURNING id,selected_domain,short_code',[Number(req.params.id),req.user.id]);if(!q.rowCount)return res.redirect('/dashboard?error='+encodeURIComponent('Link not found'));invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);await pool.query('UPDATE users SET total_links=GREATEST(total_links-1,0) WHERE id=$1',[req.user.id]);res.redirect('/dashboard?success='+encodeURIComponent('Link deleted successfully!'));}catch(e){res.redirect('/dashboard?error='+encodeURIComponent('Failed to delete link'));}
 });
 
 // ===== USER APIs =====
@@ -2094,6 +2100,7 @@ app.post('/api/v1/shorten', authenticateApiKey, async(req,res)=>{
       VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
       [user.id,requestedDomain,originalUrl,shortCode,customSlug||null,expiresAt,password?hashLinkPassword(password):null,!!password]);
     await pool.query('UPDATE users SET total_links=total_links+1,lifetime_links_created=lifetime_links_created+1 WHERE id=$1',[user.id]);
+    setCachedRedirect(requestedDomain,shortCode,q.rows[0]);
     const link=mapLink(q.rows[0]),shortUrl=buildShortUrl(link);
     res.status(201).json({success:true,id:link.id,shortUrl,domain:link.selectedDomain,shortCode:link.shortCode,expiresAt:link.expiresAt,passwordProtected:link.passwordEnabled});
   }catch(e){console.error('API shorten error:',e);res.status(500).json({error:'Could not create short link'});}
@@ -2115,6 +2122,7 @@ app.patch('/api/v1/links/:id', authenticateApiKey, async(req,res)=>{
     const unsafe=validateDestinationUrl(originalUrl);if(unsafe)return res.status(400).json({error:unsafe});
     const q=await pool.query(`UPDATE links SET original_url=$1,updated_at=NOW() WHERE id=$2 AND user_id=$3 RETURNING *`,[originalUrl,id,req.apiUser.id]);
     if(!q.rowCount)return res.status(404).json({error:'Link not found or not owned by this API account'});
+    invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);
     const link=mapLink(q.rows[0]);
     res.json({success:true,id:link.id,shortUrl:buildShortUrl(link),originalUrl:link.originalUrl,domain:link.selectedDomain,shortCode:link.shortCode,updatedAt:link.updatedAt});
   }catch(e){console.error('API link edit error:',e);res.status(500).json({error:'Could not update short link'});}
@@ -2827,9 +2835,10 @@ async function handleStoredLinkRedirect(req,res,row){
       return renderSocialPreview(req,res,link);
     }
 
-    // Visitor gets the 302 immediately. Click/geo analytics continue in background.
-    res.set('Cache-Control','no-store');
-    res.redirect(302,link.originalUrl);
+    // Minimal header-only 302: no intermediate page/body. Keep it non-cacheable so edits take effect immediately.
+    res.set('Cache-Control','no-store, no-cache, must-revalidate');
+    res.set('Referrer-Policy','no-referrer');
+    res.status(302).location(link.originalUrl).end();
     processRedirectAnalytics(req,row,link).catch(()=>{});
     return;
   }catch(e){
