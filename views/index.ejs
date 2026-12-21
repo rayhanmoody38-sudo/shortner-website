@@ -3,10 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>This Person Is brand Shortlink</title>
-    <meta name="description" content="Fast, clean and secure short links powered by THIS PERSON IS BRAND.">
-    
-    
+    <title>THIS PERSON IS BRAND Shortner | Fast & Secure Smart Links</title>
+    <meta name="description" content="Create fast, secure and trackable short links with THIS PERSON IS BRAND Shortner. Manage Google Share, Search.app and custom-domain links in one place.">
+    <meta name="robots" content="index,follow,max-image-preview:large">
+    <meta name="theme-color" content="#101a38">
+    <% if(page==='home'){ var seoHomeUrl=(typeof baseUrl!=='undefined'&&baseUrl?baseUrl:'https://thispersonisbrandshortner.fun').replace(/\/$/,'')+'/'; %>
+    <link rel="canonical" href="<%= seoHomeUrl %>">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="THIS PERSON IS BRAND Shortner">
+    <meta property="og:title" content="THIS PERSON IS BRAND Shortner | Fast & Secure Smart Links">
+    <meta property="og:description" content="Create and manage secure short links, Google Share and Search.app formats, analytics and custom domains.">
+    <meta property="og:url" content="<%= seoHomeUrl %>">
+    <meta property="og:image" content="<%= seoHomeUrl.replace(/\/$/,'') %>/og-brand-card.png">
+    <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="THIS PERSON IS BRAND Shortner | Fast & Secure Smart Links">
+    <meta name="twitter:description" content="Create and manage secure short links, Google Share and Search.app formats, analytics and custom domains.">
+    <meta name="twitter:image" content="<%= seoHomeUrl.replace(/\/$/,'') %>/og-brand-card.png">
+    <script type="application/ld+json"><%- JSON.stringify({"@context":"https://schema.org","@type":"WebSite","name":"THIS PERSON IS BRAND Shortner","url":seoHomeUrl,"description":"Fast, secure and trackable smart link shortener."}) %></script>
+    <% } %>
+    <% if(typeof googleSiteVerification!=='undefined' && googleSiteVerification){ %><meta name="google-site-verification" content="<%= googleSiteVerification %>"><% } %>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%23111827%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M24%2018h-5a11%2011%200%200%200%200%2022h10a11%2011%200%200%200%208.6-4.1%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M40%2046h5a11%2011%200%200%200%200-22H35a11%2011%200%200%200-8.6%204.1%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M24%2032h16%22%20stroke%3D%22%23fff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E">
     <link rel="shortcut icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%23111827%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M24%2018h-5a11%2011%200%200%200%200%2022h10a11%2011%200%200%200%208.6-4.1%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M40%2046h5a11%2011%200%200%200%200-22H35a11%2011%200%200%200-8.6%204.1%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M24%2032h16%22%20stroke%3D%22%23fff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -2378,7 +2394,7 @@
         }
         .google-style-output-copy{flex:1;min-width:240px;display:flex;flex-direction:column;gap:.25rem}
         .google-style-output-label{font-size:.56rem;letter-spacing:.12em;font-weight:900;color:#7EDFFF}
-        .google-style-output-copy code{word-break:break-all;color:#A8EDFF;font-size:.82rem}
+        .google-style-output-copy code,.google-style-output-copy .variant-link{word-break:break-all;color:#EAF5FF!important;font-size:.82rem;text-decoration:none!important;display:block}
         .google-style-output-actions{display:flex;gap:.45rem;flex-wrap:wrap}
         .google-style-details-grid{
             margin-top:.8rem;
@@ -3229,6 +3245,34 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+
+/* V7.51 — readable clickable URL variants and native dark edit controls */
+.google-link-variant-list>div{grid-template-columns:110px minmax(0,1fr) auto auto;gap:.5rem}
+.google-link-variant-list .variant-link{display:block;min-width:0;overflow-wrap:anywhere;word-break:break-word;color:#eaf5ff!important;text-decoration:none!important;font-size:.69rem;line-height:1.5;font-weight:650;transition:color .18s ease,text-shadow .18s ease}
+.google-link-variant-list .variant-link:hover{color:#8feaff!important;text-decoration:underline!important;text-underline-offset:3px;text-shadow:0 0 14px rgba(39,215,255,.18)}
+.google-link-variant-list span{color:#b9d5ff!important}
+.google-link-edit-form input,.google-link-edit-form select,.link-editor-form input[type=url],.link-editor-form input[type=text],.link-editor-form select{
+  display:block;width:100%;min-width:0;min-height:44px;padding:.72rem .9rem!important;border-radius:11px!important;
+  border:1px solid rgba(145,170,230,.30)!important;background:rgba(9,17,39,.94)!important;color:#f7fbff!important;
+  -webkit-text-fill-color:#f7fbff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 5px 18px rgba(0,0,0,.12)!important;
+  font:600 .86rem 'Inter',sans-serif!important;color-scheme:dark;outline:none!important;appearance:auto;
+}
+.google-link-edit-form input::placeholder,.link-editor-form input::placeholder{color:#91a2c2!important;-webkit-text-fill-color:#91a2c2!important;opacity:1}
+.google-link-edit-form input:focus,.google-link-edit-form select:focus,.link-editor-form input:focus,.link-editor-form select:focus{border-color:#7c9cff!important;box-shadow:0 0 0 3px rgba(91,140,255,.17),0 8px 22px rgba(0,0,0,.16)!important}
+.link-editor-details{margin:.75rem 0;padding:.7rem .8rem;border-radius:13px;border:1px solid rgba(124,146,255,.23);background:rgba(38,55,95,.18)}
+.link-editor-details>summary{cursor:pointer;list-style:none;color:#c8dcff;font-size:.76rem;font-weight:850;display:flex;align-items:center;gap:.5rem}
+.link-editor-details>summary::-webkit-details-marker{display:none}
+.link-editor-details[open]>summary{color:#9fe9ff}
+.link-editor-form{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.8rem;padding-top:.75rem;border-top:1px solid rgba(255,255,255,.08)}
+.link-editor-form>label{font-size:.7rem;font-weight:800;color:#c8d8f1!important}
+.link-editor-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.3rem}
+.link-editor-actions .btn{min-width:120px;justify-content:center}
+@media(max-width:700px){.google-link-variant-list>div{grid-template-columns:minmax(0,1fr) auto auto}.google-link-variant-list>div>span{grid-column:1/-1}.google-link-variant-list .variant-link{grid-column:1/-1;grid-row:2}.google-link-variant-list>div .copy-link-btn{grid-column:2;grid-row:3}.google-link-variant-list>div .btn-primary{grid-column:3;grid-row:3}}
+@media(min-width:1800px){.my-links-panel,.google-dedicated-analytics,.dashboard-content{max-width:min(100%,2400px)}.google-link-variant-list .variant-link{font-size:.82rem}}
+@media(min-width:2560px){.my-links-panel,.google-dedicated-analytics,.dashboard-content{max-width:100%}.google-link-variant-list>div{grid-template-columns:150px minmax(0,1fr) auto auto}.google-link-variant-list .variant-link{font-size:.9rem;line-height:1.65}.link-editor-form{gap:.75rem}.link-editor-form input,.link-editor-form select{min-height:52px;font-size:1rem!important}}
+@media(min-width:3400px){.my-links-panel,.google-dedicated-analytics,.dashboard-content{max-width:min(100%,3200px)}.google-link-variant-list .variant-link{font-size:1rem}}
+@media(prefers-reduced-motion:reduce){.google-link-variant-list .variant-link{transition:none}}
+
 </style>
 </head>
 <body>
@@ -3461,8 +3505,8 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                         <input type="text" class="form-control" id="lastName" name="lastName" placeholder="Enter your last name" required>
                     </div>
                     <div class="form-group">
-                        <label for="email">Email (Optional)</label>
-                        <input type="email" class="form-control" id="email" name="email" placeholder="Enter your email address">
+                        <label for="email">Email <span style="color:var(--danger);">*</span></label>
+                        <input type="email" class="form-control" id="email" name="email" placeholder="Enter your email address" required>
                     </div>
                     <div class="form-group">
                         <label for="timezone">🌍 Your Timezone</label>
@@ -3976,6 +4020,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                                 <div style="display: flex; gap: 0.3rem; flex-wrap: wrap;">
                                     <button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= linkUrl %>" style="flex-shrink: 0; cursor: pointer;">📋 Copy</button>
                                     <button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= linkCode %>','<%= link.selectedDomain || (typeof baseDomain !== 'undefined' ? baseDomain : '') %>')" style="flex-shrink: 0; cursor: pointer;">📱 QR</button>
+                                    <a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= linkId %>" style="flex-shrink:0;">Edit</a>
                                     <a class="btn btn-primary btn-sm" href="/links/<%= linkId %>/stats" style="flex-shrink:0;"><i class="fas fa-chart-line"></i> Statistics</a>
                                 </div>
                             </div>
@@ -3993,14 +4038,14 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                             </div>
                             <% if (link.linkType === 'google_style') { %>
                                 <div class="google-link-variant-list" aria-label="Available short link formats">
-                                    <div><span>Google Share</span><code><a href="<%= link.googleShareUrl %>" target="_blank" rel="noopener noreferrer"><%= link.googleShareUrl %></a></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">📋 Copy</button></div>
-                                    <div><span>Search.app</span><code><a href="<%= link.searchAppUrl %>" target="_blank" rel="noopener noreferrer"><%= link.searchAppUrl %></a></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">📋 Copy</button></div>
-                                    <div><span>Main / Direct</span><code><a href="<%= link.directUrl %>" target="_blank" rel="noopener noreferrer"><%= link.directUrl %></a></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">📋 Copy</button></div>
+                                    <div><span>Google Share</span><a class="variant-link" href="<%= link.googleShareUrl %>" target="_blank" rel="noopener noreferrer"><%= link.googleShareUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">📋 Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= linkId %>">Edit</a></div>
+                                    <div><span>Search.app</span><a class="variant-link" href="<%= link.searchAppUrl %>" target="_blank" rel="noopener noreferrer"><%= link.searchAppUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">📋 Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= linkId %>">Edit</a></div>
+                                    <div><span>Main / Direct</span><a class="variant-link" href="<%= link.directUrl %>" target="_blank" rel="noopener noreferrer"><%= link.directUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">📋 Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= linkId %>">Edit</a></div>
                                 </div>
                             <% } %>
                             <div class="link-actions">
                                 <% if (link.linkType === 'google_style') { %>
-                                    <a class="btn btn-warning btn-sm" href="/my-links#link-<%= linkId %>">✏️ Edit destination / wrapper</a>
+                                    <a class="btn btn-warning btn-sm" href="/my-links#link-editor-<%= linkId %>">✏️ Edit destination / wrapper</a>
                                 <% } else { %>
                                     <form action="/update-link/<%= linkId %>" method="POST" class="edit-form">
                                         <input type="url" name="newUrl" placeholder="Enter new URL" required>
@@ -4123,32 +4168,41 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                         <div class="link-card my-link-owned-card" id="link-<%= link.id %>">
                             <div class="link-top">
                                 <div style="min-width:0;flex:1;"><a class="link-url" href="<%= link.displayUrl||link.shortUrl %>" target="_blank" rel="noopener noreferrer"><%= link.displayUrl||link.shortUrl %></a><div class="link-original"><%= link.originalUrl %></div></div>
-                                <div class="my-link-quick-actions"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.displayUrl||link.shortUrl %>"><i class="fas fa-copy"></i> Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')"><i class="fas fa-qrcode"></i> QR</button></div>
+                                <div class="my-link-quick-actions"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.displayUrl||link.shortUrl %>"><i class="fas fa-copy"></i> Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')"><i class="fas fa-qrcode"></i> QR</button><button class="btn btn-primary btn-sm" type="button" onclick="openLinkEditor('link-editor-<%= link.id %>')"><i class="fas fa-pen"></i> Edit</button></div>
                             </div>
                             <div class="link-meta"><span><i class="fas fa-arrow-pointer"></i> <%= link.clicks || 0 %> clicks</span><span><i class="fas fa-globe"></i> <%= link.selectedDomain %></span><% if(link.linkType==='google_style'){ %><span class="badge badge-active"><i class="fab fa-google"></i> Google Style</span><% } %><% if(link.passwordEnabled){ %><span><i class="fas fa-lock"></i> Password</span><% } %><span class="badge <%= link.isActive ? 'badge-active' : 'badge-inactive' %>"><%= link.isActive ? 'Active' : 'Disabled' %></span></div>
                             <div class="link-actions">
                                 <% if(link.linkType==='google_style'){ %>
                                   <details class="google-saved-variants" open>
-                                    <summary>🔗 Google Share / Search.app — View & Edit All 3 Links</summary>
+                                    <summary>🔗 Google Share / Search.app</summary>
                                     <div class="google-link-variant-list">
-                                      <div><span>Google Share</span><code><%= link.googleShareUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button></div>
-                                      <div><span>Search.app</span><code><%= link.searchAppUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button></div>
-                                      <div><span>Main / Direct Link</span><code><%= link.directUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button></div>
+                                      <div><span>Google Share</span><a class="variant-link" href="<%= link.googleShareUrl %>" target="_blank" rel="noopener noreferrer"><%= link.googleShareUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button><button type="button" class="btn btn-primary btn-sm" onclick="openLinkEditor('link-editor-<%= link.id %>','Google Share')">Edit</button></div>
+                                      <div><span>Search.app</span><a class="variant-link" href="<%= link.searchAppUrl %>" target="_blank" rel="noopener noreferrer"><%= link.searchAppUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button><button type="button" class="btn btn-primary btn-sm" onclick="openLinkEditor('link-editor-<%= link.id %>','Search.app')">Edit</button></div>
+                                      <div><span>Main / Direct</span><a class="variant-link" href="<%= link.directUrl %>" target="_blank" rel="noopener noreferrer"><%= link.directUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button><button type="button" class="btn btn-primary btn-sm" onclick="openLinkEditor('link-editor-<%= link.id %>','Main / Direct')">Edit</button></div>
                                     </div>
-                                    <form action="/links/<%= link.id %>/update" method="POST" class="edit-form google-link-edit-form">
-                                      <label>Change Destination URL</label>
-                                      <input type="text" inputmode="url" name="originalUrl" value="<%= link.originalUrl %>" required>
-                                      <label>Choose which wrapper appears as the main link</label>
-                                      <div class="google-output-options">
-                                        <label class="google-output-option"><input type="radio" name="outputType" value="google_share" <%= link.googleOutputType!=='search_app'?'checked':'' %>><span class="google-output-option-copy"><strong>🌐 Google Share</strong><small>Make this the primary link</small></span></label>
-                                        <label class="google-output-option"><input type="radio" name="outputType" value="search_app" <%= link.googleOutputType==='search_app'?'checked':'' %>><span class="google-output-option-copy"><strong>🔎 Search.app</strong><small>Make this the primary link</small></span></label>
-                                      </div>
-                                      <button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save Edit</button>
-                                    </form>
                                   </details>
-                                <% } else { %>
-                                  <form action="/links/<%= link.id %>/update" method="POST" class="edit-form"><input type="url" name="originalUrl" value="<%= link.originalUrl %>" required><button class="btn btn-sm btn-secondary" type="submit"><i class="fas fa-pen"></i> Update</button></form>
                                 <% } %>
+                                <details class="link-editor-details" id="link-editor-<%= link.id %>">
+                                  <summary><i class="fas fa-pen-to-square"></i> Edit this short link</summary>
+                                  <form action="/links/<%= link.id %>/update" method="POST" class="link-editor-form">
+                                    <label for="destination-<%= link.id %>">Destination URL</label>
+                                    <input id="destination-<%= link.id %>" type="url" name="originalUrl" value="<%= link.originalUrl %>" required autocomplete="url">
+                                    <label for="preview-title-<%= link.id %>">Preview title (optional)</label>
+                                    <input id="preview-title-<%= link.id %>" type="text" name="title" maxlength="180" value="<%= link.title || '' %>" placeholder="Auto title from destination domain">
+                                    <label for="domain-<%= link.id %>">Short domain</label>
+                                    <select id="domain-<%= link.id %>" name="domain" required>
+                                      <% (domainChoices||[]).forEach(function(dc){ if(dc.selectable){ %><option value="<%= dc.domain %>" <%= String(link.selectedDomain).toLowerCase()===String(dc.domain).toLowerCase()?'selected':'' %>><%= dc.domain %></option><% } }); %>
+                                    </select>
+                                    <% if(link.linkType==='google_style'){ %>
+                                      <label>Primary display format</label>
+                                      <div class="google-output-options">
+                                        <label class="google-output-option"><input type="radio" name="outputType" value="google_share" <%= link.googleOutputType!=='search_app'?'checked':'' %>><span class="google-output-option-copy"><strong>🌐 Google Share</strong></span></label>
+                                        <label class="google-output-option"><input type="radio" name="outputType" value="search_app" <%= link.googleOutputType==='search_app'?'checked':'' %>><span class="google-output-option-copy"><strong>🔎 Search.app</strong></span></label>
+                                      </div>
+                                    <% } %>
+                                    <div class="link-editor-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save Changes</button><button class="btn btn-secondary" type="button" onclick="document.getElementById('link-editor-<%= link.id %>').open=false">Cancel</button></div>
+                                  </form>
+                                </details>
                                 <details class="auto-update-box" <%= link.autoUpdateEnabled ? 'open' : '' %>><summary>⚡ Automatic Link Update <%= link.autoUpdateEnabled ? '• ON' : '' %></summary><form action="/links/<%= link.id %>/auto-update" method="POST" class="auto-update-form"><input type="hidden" name="returnTo" value="/my-links"><input type="url" name="autoUpdateUrl" value="<%= link.autoUpdateUrl || '' %>" placeholder="Next destination URL" required><input type="number" name="autoUpdateThreshold" min="1" max="1000000" value="<%= link.autoUpdateThreshold || 20 %>" placeholder="Clicks" required><button class="btn btn-primary btn-sm" type="submit">⚡ Save Auto Update</button></form><% if(link.autoUpdateEnabled){ %><div class="auto-update-status">Progress: <strong><%= Math.max(0,Number(link.clicks||0)-Number(link.autoUpdateStartClicks||0)) %>/<%= link.autoUpdateThreshold %></strong> new real clicks</div><form action="/links/<%= link.id %>/auto-update/disable" method="POST"><input type="hidden" name="returnTo" value="/my-links"><button class="btn btn-danger btn-sm" type="submit">Disable Auto Update</button></form><% } %></details>
                                 <div class="btn-group"><a class="btn btn-sm btn-primary" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a><form action="/links/<%= link.id %>/toggle" method="POST"><button class="btn btn-sm btn-secondary" type="submit"><%= link.isActive ? 'Disable' : 'Enable' %></button></form><form action="/links/<%= link.id %>/delete" method="POST" onsubmit="return confirm('Delete this short link?')"><button class="btn btn-sm btn-danger" type="submit"><i class="fas fa-trash"></i> Delete</button></form></div>
                             </div>
@@ -4432,7 +4486,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 <div class="google-result-box google-style-main-output">
                   <div class="google-style-output-copy">
                     <span class="google-style-output-label">YOUR SELECTED SHORT LINK — <%= googleOutputType==='search_app'?'SEARCH.APP':'GOOGLE SHARE' %></span>
-                    <code id="googleStyleOutput"><%= googleOutputUrl || googleStyleUrl %></code>
+                    <a id="googleStyleOutput" class="variant-link" href="<%= googleOutputUrl || googleStyleUrl %>" target="_blank" rel="noopener noreferrer"><%= googleOutputUrl || googleStyleUrl %></a>
                   </div>
                   <div class="google-style-output-actions">
                     <button type="button" class="btn btn-secondary" onclick="copyToClipboard(document.getElementById('googleStyleOutput').textContent)">
@@ -4448,12 +4502,12 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                   <div class="google-style-details-grid" style="margin-top:1rem;">
                     <div class="google-style-detail google-style-detail-wide">
                       <span>Google Share Option</span>
-                      <strong id="googleShareOutput"><%= googleWrapperLinks.googleShareUrl %></strong>
+                      <a id="googleShareOutput" class="variant-link" href="<%= googleWrapperLinks.googleShareUrl %>" target="_blank" rel="noopener noreferrer"><%= googleWrapperLinks.googleShareUrl %></a>
                       <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard(document.getElementById('googleShareOutput').textContent)"><i class="fas fa-copy"></i> Copy Google Share</button>
                     </div>
                     <div class="google-style-detail google-style-detail-wide">
                       <span>Search.app Option</span>
-                      <strong id="searchAppOutput"><%= googleWrapperLinks.searchAppUrl %></strong>
+                      <a id="searchAppOutput" class="variant-link" href="<%= googleWrapperLinks.searchAppUrl %>" target="_blank" rel="noopener noreferrer"><%= googleWrapperLinks.searchAppUrl %></a>
                       <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard(document.getElementById('searchAppOutput').textContent)"><i class="fas fa-copy"></i> Copy Search.app</button>
                     </div>
                   </div>
@@ -4611,7 +4665,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
 <% } %>
                 <div class="glass-card" style="margin-bottom:2rem;"><h3 style="margin-bottom:.5rem;">👁️ Social Preview</h3><p style="color:var(--text-muted);font-size:.9rem;">Supported social crawlers see your short-domain title and a light description; normal visitors still redirect immediately.</p><div style="margin-top:1rem;background:#fff;color:#222;border-radius:14px;overflow:hidden;max-width:560px;box-shadow:var(--shadow);"><div style="height:130px;background:linear-gradient(135deg,#111827,#312e81);display:flex;align-items:center;justify-content:center;color:#fff;font-size:2.3rem;">🔗</div><div style="padding:1rem;"><div style="font-size:.75rem;text-transform:uppercase;color:#777;"><%= typeof baseDomain !== 'undefined' ? baseDomain : 'thispersonisbrandshortner.com' %></div><strong style="display:block;margin:.25rem 0;"><%= typeof baseDomain !== 'undefined' ? baseDomain : 'thispersonisbrandshortner.com' %></strong><span style="font-size:.85rem;color:#666;">Fast, clean and secure short links powered by THIS PERSON IS BRAND.</span></div></div></div>
                 <h2 style="margin-bottom:1rem;">Recent Short Links</h2>
-                <% if (typeof links !== 'undefined' && links && links.length) { %><% links.forEach(function(link) { var primaryLink=link.displayUrl||link.shortUrl; %><div class="link-card"><div class="link-top"><div style="min-width:0;"><a class="link-url" href="<%= primaryLink %>" target="_blank" rel="noopener">🔗 <%= primaryLink %></a><div class="link-original">→ <%= link.originalUrl %></div></div><div style="display:flex;gap:.4rem;flex-wrap:wrap;"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= primaryLink %>">📋 Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')">📱 QR</button><a class="btn btn-primary btn-sm" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a><% if(link.linkType==='google_style'){ %><a class="btn btn-secondary btn-sm" href="/my-links#link-<%= link.id %>">✏️ Edit & Links</a><% } %></div></div><div class="link-meta"><span>👁️ <%= link.clicks || 0 %> clicks</span><span>🌐 <%= link.selectedDomain || (typeof baseDomain !== 'undefined' ? baseDomain : '') %></span><% if(link.linkType==='google_style'){ %><span class="badge badge-active">Google / Search.app</span><% } %><% if(link.passwordEnabled){ %><span>🔒 Password</span><% } %></div><% if(link.linkType==='google_style'){ %><div class="google-link-variant-list"><div><span>Google Share</span><code><%= link.googleShareUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button></div><div><span>Search.app</span><code><%= link.searchAppUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button></div><div><span>Main / Direct Link</span><code><%= link.directUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button></div></div><% } %></div><% }); %><% } else { %><div class="glass-card" style="text-align:center;color:var(--text-muted);">No links yet. Create your first one above.</div><% } %>
+                <% if (typeof links !== 'undefined' && links && links.length) { %><% links.forEach(function(link) { var primaryLink=link.displayUrl||link.shortUrl; %><div class="link-card"><div class="link-top"><div style="min-width:0;"><a class="link-url" href="<%= primaryLink %>" target="_blank" rel="noopener">🔗 <%= primaryLink %></a><div class="link-original">→ <%= link.originalUrl %></div></div><div style="display:flex;gap:.4rem;flex-wrap:wrap;"><button class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= primaryLink %>">📋 Copy</button><button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')">📱 QR</button><a class="btn btn-primary btn-sm" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a><% if(link.linkType==='google_style'){ %><a class="btn btn-secondary btn-sm" href="/my-links#link-editor-<%= link.id %>">✏️ Edit & Links</a><% } %></div></div><div class="link-meta"><span>👁️ <%= link.clicks || 0 %> clicks</span><span>🌐 <%= link.selectedDomain || (typeof baseDomain !== 'undefined' ? baseDomain : '') %></span><% if(link.linkType==='google_style'){ %><span class="badge badge-active">Google / Search.app</span><% } %><% if(link.passwordEnabled){ %><span>🔒 Password</span><% } %></div><% if(link.linkType==='google_style'){ %><div class="google-link-variant-list"><div><span>Google Share</span><a class="variant-link" href="<%= link.googleShareUrl %>" target="_blank" rel="noopener noreferrer"><%= link.googleShareUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= link.id %>">Edit</a></div><div><span>Search.app</span><a class="variant-link" href="<%= link.searchAppUrl %>" target="_blank" rel="noopener noreferrer"><%= link.searchAppUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= link.id %>">Edit</a></div><div><span>Main / Direct</span><a class="variant-link" href="<%= link.directUrl %>" target="_blank" rel="noopener noreferrer"><%= link.directUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= link.id %>">Edit</a></div></div><% } %></div><% }); %><% } else { %><div class="glass-card" style="text-align:center;color:var(--text-muted);">No links yet. Create your first one above.</div><% } %>
                 
                 
 <div class="google-dedicated-analytics">
@@ -4704,9 +4758,9 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
           </div>
 
           <div class="google-link-variant-list">
-            <div><span>Google Share</span><code><%= link.googleShareUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button></div>
-            <div><span>Search.app</span><code><%= link.searchAppUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button></div>
-            <div><span>Main / Direct Link</span><code><%= link.directUrl %></code><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button></div>
+            <div><span>Google Share</span><a class="variant-link" href="<%= link.googleShareUrl %>" target="_blank" rel="noopener noreferrer"><%= link.googleShareUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.googleShareUrl %>">Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= link.id %>">Edit</a></div>
+            <div><span>Search.app</span><a class="variant-link" href="<%= link.searchAppUrl %>" target="_blank" rel="noopener noreferrer"><%= link.searchAppUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.searchAppUrl %>">Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= link.id %>">Edit</a></div>
+            <div><span>Main / Direct</span><a class="variant-link" href="<%= link.directUrl %>" target="_blank" rel="noopener noreferrer"><%= link.directUrl %></a><button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.directUrl %>">Copy</button><a class="btn btn-primary btn-sm" href="/my-links#link-editor-<%= link.id %>">Edit</a></div>
           </div>
           <div class="google-saved-actions">
             <button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.displayUrl||link.shortUrl %>"><i class="fas fa-copy"></i> Copy Selected</button>
@@ -4821,12 +4875,18 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                     <pre style="white-space:pre-wrap;background:#080812;padding:1rem;border-radius:12px;overflow:auto;">{
   "url": "https://example.com/long-url",
   "domain": "<%= baseDomain %>",
+  "linkType": "google_style",
+  "outputType": "search_app",
   "customSlug": "optional-name",
   "expiresIn": 30,
   "password": "optional-premium-password"
 }</pre>
-                    <h3 style="margin-top:1rem;">GET /api/v1/links</h3>
-                    <h3 style="margin-top:.6rem;">GET /api/v1/stats</h3>
+                    <h3 style="margin-top:1rem;">Link management</h3>
+                    <p style="color:var(--text-muted);line-height:1.8;">GET /api/v1/links · GET /api/v1/links/:id · PATCH /api/v1/links/:id · POST /api/v1/links/:id/toggle · DELETE /api/v1/links/:id</p>
+                    <p style="color:var(--text-muted);line-height:1.8;">GET /api/v1/links/:id/qr · GET /api/v1/links/:id/stats · POST /api/v1/links/:id/auto-update · DELETE /api/v1/links/:id/auto-update</p>
+                    <h3 style="margin-top:1rem;">Other Premium integrations</h3>
+                    <p style="color:var(--text-muted);line-height:1.8;">GET /api/v1/domains · GET /api/v1/stats · POST /api/v1/x/post</p>
+                    <p style="color:var(--text-muted);font-size:.78rem;line-height:1.6;">Every request uses your X-API-Key. The API can access only links and analytics belonging to your account. Admin Panel, admin settings and other users' data are not available through this API.</p>
                 </div>
             <% } %>
         <% } %>
@@ -5159,10 +5219,31 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             </div>
 
             <div class="glass-card" style="margin-bottom:1.5rem;">
+                <div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;">
+                  <div><h2 style="margin:0 0 .3rem;">🛡️ TBS Device ID Approval</h2><p style="color:var(--text-muted);margin:0;">One approved browser/device per account. Approving a new device automatically revokes the previous one.</p></div>
+                  <span class="status-pill warn"><%= (adminDevices||[]).filter(function(d){return d.status==='pending';}).length %> Pending</span>
+                </div>
+                <div class="admin-table-wrap" style="margin-top:1rem;"><table class="admin-table"><thead><tr><th>Device ID</th><th>User</th><th>Device</th><th>IP</th><th>Last Seen</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                <% (adminDevices||[]).forEach(function(d){ %><tr>
+                  <td><strong><%= d.device_code %></strong></td>
+                  <td><strong><%= d.display_name||d.username||('User '+d.user_id) %></strong><br><small><%= d.email||d.telegram_id||'' %></small></td>
+                  <td><%= d.device_label||'Unknown browser' %></td><td><%= d.ip_address||'-' %></td>
+                  <td><%= d.last_seen?new Date(d.last_seen).toLocaleString():'-' %></td>
+                  <td><span class="status-pill <%= d.status==='approved'?'ok':(d.status==='pending'?'warn':'bad') %>"><%= d.status %></span></td>
+                  <td><div class="admin-actions">
+                    <% if(d.status!=='approved'){ %><form method="POST" action="/admin/devices/<%= d.id %>/approve" onsubmit="return confirm('Approve this device and revoke the previous approved device for this user?')"><button class="btn btn-sm btn-primary">Approve & Replace</button></form><% } %>
+                    <% if(d.status==='approved'){ %><form method="POST" action="/admin/devices/<%= d.id %>/revoke" onsubmit="return confirm('Revoke this device access?')"><button class="btn btn-sm btn-danger">Revoke</button></form><% } %>
+                  </div></td>
+                </tr><% }); %>
+                <% if(!(adminDevices||[]).length){ %><tr><td colspan="7">No device requests yet.</td></tr><% } %>
+                </tbody></table></div>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:1.5rem;">
                 <h2 style="margin-bottom:1rem;">Users</h2>
-                <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>ID</th><th>User</th><th>Telegram</th><th>Email</th><th>Plan</th><th>Status</th><th>API</th><th>Links</th><th>Real Clicks</th><th>Bot</th><th>Unique</th><th>Actions</th></tr></thead><tbody>
+                <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>ID</th><th>Avatar</th><th>User</th><th>Telegram</th><th>Email</th><th>Plan</th><th>Status</th><th>API</th><th>Links</th><th>Real Clicks</th><th>Bot</th><th>Unique</th><th>Actions</th></tr></thead><tbody>
                 <% adminUsers.forEach(function(u){ %><tr>
-                    <td><%= u.id %></td><td><strong><%= u.displayName || u.username %></strong><br>@<%= u.username %></td><td><%= u.telegramId %></td><td><%= u.email || '-' %></td>
+                    <td><%= u.id %></td><td><% if(u.profilePhoto){ %><a href="<%= u.profilePhoto %>" target="_blank" rel="noopener noreferrer"><img src="<%= u.profilePhoto %>" alt="Avatar" style="width:38px;height:38px;object-fit:cover;border-radius:50%;border:1px solid var(--border);"></a><% } else { %><span class="status-pill">No photo</span><% } %></td><td><strong><%= u.displayName || u.username %></strong><br>@<%= u.username %></td><td><%= u.telegramId %></td><td><%= u.email || '-' %></td>
                     <td><span class="status-pill <%= u.isPremium?'ok':'warn' %>"><%= u.isPremium?'Premium':'Free' %></span><% if(u.premiumUntil){ %><br><small><%= new Date(u.premiumUntil).toLocaleDateString() %></small><% } %></td>
                     <td><span class="status-pill <%= u.accountStatus==='blocked'?'bad':'ok' %>"><%= u.accountStatus %></span></td>
                     <td>
@@ -5189,14 +5270,15 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
 
             <div class="glass-card" style="margin-bottom:1.5rem;">
                 <h2 style="margin-bottom:1rem;">Payments</h2>
-                <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>ID</th><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Reference / Order ID</th><th>Proof</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>ID</th><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Reference / Order ID</th><th>Proof</th><th>Device ID</th><th>Status</th><th>Actions</th></tr></thead><tbody>
                 <% adminPayments.forEach(function(p){ %><tr>
                     <td><%= p.id %></td><td><strong><%= p.display_name || p.username %></strong><br><%= p.email || '' %></td><td><%= p.plan_months %> mo</td><td>৳<%= p.amount %></td><td><%= p.method %></td><td><%= p.transaction_id %></td>
                     <td><a class="btn btn-sm btn-secondary" href="/admin/payments/<%= p.id %>/screenshot" target="_blank">View</a></td>
+                    <td><strong><%= p.device_code || 'Legacy payment' %></strong></td>
                     <td><span class="status-pill <%= p.status==='approved'?'ok':(p.status==='rejected'?'bad':'warn') %>"><%= p.status %></span></td>
                     <td><div class="admin-actions"><form action="/admin/payments/<%= p.id %>/approve" method="POST"><button class="btn btn-sm btn-primary" <%= p.status==='approved'?'disabled':'' %>>Approve</button></form><form action="/admin/payments/<%= p.id %>/reject" method="POST"><button class="btn btn-sm btn-danger">Reject</button></form></div></td>
                 </tr><% }); %>
-                <% if(!adminPayments.length){ %><tr><td colspan="9">No payments yet.</td></tr><% } %>
+                <% if(!adminPayments.length){ %><tr><td colspan="10">No payments yet.</td></tr><% } %>
                 </tbody></table></div>
             </div>
 
@@ -5544,6 +5626,17 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                     '</div>' +
                     '<div class="profile-display-name">' + (data.displayName || data.firstName || data.username || 'User') + '</div>' +
                     '<div class="profile-username">@' + (data.username || 'username') + '</div>' +
+                '<div class="profile-avatar-upload" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;">' +
+                  '<input id="profileAvatarFile" type="file" accept="image/png" style="max-width:230px;" aria-label="Upload 512 by 512 PNG profile picture">' +
+                  '<button class="btn btn-primary btn-sm" type="button" onclick="uploadProfileAvatar()"><i class="fas fa-upload"></i> Upload PNG</button>' +
+                  (data.profilePhoto ? '<button class="btn btn-secondary btn-sm" type="button" onclick="removeProfileAvatar()">Remove</button>' : '') +
+                  '<small style="width:100%;color:var(--text-muted);">PNG only · 512 × 512 pixels · maximum 1 MB</small>' +
+                '</div>' +
+                '</div>' +
+                '<div class="profile-field">' +
+                  '<label><i class="fas fa-fingerprint"></i> TBS Device ID</label>' +
+                  '<div class="field-value">' + (data.deviceId || 'Not assigned') + ' <span class="status-pill ' + (data.deviceStatus === 'approved' || data.deviceStatus === 'admin-bypass' ? 'ok' : 'warn') + '">' + (data.deviceStatus || 'unknown') + '</span></div>' +
+                  '<small style="color:var(--text-muted);">' + (data.deviceLabel || 'This browser installation') + '</small>' +
                 '</div>' +
                 '<div class="completion-section">' +
                     '<div class="completion-header"><span>Profile Completion</span><span>' + completion + '%</span></div>' +
@@ -5614,6 +5707,48 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 '<div class="modal-actions">' +
                     '<button class="btn btn-secondary" onclick="closeProfileModal()"><i class="fas fa-times"></i> Close</button>' +
                 '</div>';
+        }
+
+        async function uploadProfileAvatar() {
+            var input=document.getElementById('profileAvatarFile');
+            var file=input && input.files && input.files[0];
+            if(!file){showToast('Choose a PNG image first','error');return;}
+            if(file.type!=='image/png' || file.size>1024*1024){showToast('PNG only, maximum 1 MB','error');return;}
+            try{
+                // Crop any selected PNG to a centered square and normalize it to 512×512 PNG.
+                var sourceUrl=URL.createObjectURL(file);
+                var normalized=await new Promise(function(resolve,reject){
+                    var image=new Image();
+                    image.onload=function(){
+                        var side=Math.min(image.naturalWidth,image.naturalHeight);
+                        var sx=(image.naturalWidth-side)/2, sy=(image.naturalHeight-side)/2;
+                        var canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+                        var context=canvas.getContext('2d');
+                        context.drawImage(image,sx,sy,side,side,0,0,512,512);
+                        canvas.toBlob(function(blob){URL.revokeObjectURL(sourceUrl);blob?resolve(blob):reject(new Error('PNG processing failed'));},'image/png');
+                    };
+                    image.onerror=function(){URL.revokeObjectURL(sourceUrl);reject(new Error('Could not read PNG image'));};
+                    image.src=sourceUrl;
+                });
+                var form=new FormData();form.append('avatar',normalized,'profile-512.png');
+                var response=await fetch('/api/profile/avatar',{method:'POST',body:form});
+                var data=await response.json();
+                if(!response.ok||!data.success){showToast(data.error||'Avatar upload failed','error');return;}
+                showToast('Profile photo updated','success');
+                var navAvatar=document.querySelector('.sidebar-avatar');
+                if(navAvatar) navAvatar.innerHTML='<img src="'+data.profilePhoto+'" alt="Profile">';
+                var menuAvatar=document.querySelector('.user-profile-btn .avatar');
+                if(menuAvatar) menuAvatar.innerHTML='<img src="'+data.profilePhoto+'" alt="Profile">';
+                loadProfileData();
+            }catch(e){showToast('Avatar upload failed','error');}
+        }
+        async function removeProfileAvatar(){
+            try{
+                var response=await fetch('/api/profile/avatar/remove',{method:'POST'});
+                var data=await response.json();
+                if(!response.ok||!data.success){showToast(data.error||'Could not remove photo','error');return;}
+                showToast('Profile photo removed','success');loadProfileData();
+            }catch(e){showToast('Could not remove photo','error');}
         }
 
         // ===== EDIT FUNCTIONS =====
@@ -6318,7 +6453,32 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             }, 1350);
         }
 
-        function copyToClipboard(text) {
+        function openLinkEditor(id, variantLabel) {
+        const panel = document.getElementById(id);
+        if (!panel) {
+            const targetId = String(id || '').replace('link-editor-', '');
+            window.location.href = '/my-links#link-editor-' + encodeURIComponent(targetId);
+            return;
+        }
+        panel.open = true;
+        const title = panel.querySelector('summary');
+        if (title && variantLabel) title.innerHTML = '<i class="fas fa-pen-to-square"></i> Edit this short link — ' + String(variantLabel).replace(/[&<>"']/g, '');
+        panel.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+        const first = panel.querySelector('input[name="originalUrl"]');
+        if (first) setTimeout(() => first.focus({preventScroll:true}), 80);
+    }
+
+    document.addEventListener('DOMContentLoaded', function(){
+        if (location.hash && location.hash.startsWith('#link-editor-')) {
+            const panel = document.getElementById(location.hash.slice(1));
+            if (panel && panel.tagName.toLowerCase() === 'details') {
+                panel.open = true;
+                setTimeout(() => panel.scrollIntoView({behavior:'smooth',block:'center'}), 80);
+            }
+        }
+    });
+
+    function copyToClipboard(text) {
             var cleanText = String(text || '').trim();
             var copyButton = document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
             if (!cleanText) {
