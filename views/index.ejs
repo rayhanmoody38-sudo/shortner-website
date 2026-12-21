@@ -4340,6 +4340,25 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                   </div>
                 </div>
 
+                <% if(typeof googleWrapperLinks!=='undefined' && googleWrapperLinks){ %>
+                  <div class="google-style-details-grid" style="margin-top:1rem;">
+                    <div class="google-style-detail google-style-detail-wide">
+                      <span>Google Share Wrapper Link</span>
+                      <strong style="word-break:break-all;"><%= googleWrapperLinks.googleShareUrl %></strong>
+                      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard('<%= googleWrapperLinks.googleShareUrl %>')"><i class="fas fa-copy"></i> Copy Google Share</button>
+                    </div>
+                    <div class="google-style-detail google-style-detail-wide">
+                      <span>Search.app Wrapper Link</span>
+                      <strong style="word-break:break-all;"><%= googleWrapperLinks.searchAppUrl %></strong>
+                      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard('<%= googleWrapperLinks.searchAppUrl %>')"><i class="fas fa-copy"></i> Copy Search.app</button>
+                    </div>
+                  </div>
+                  <div class="google-api-note">
+                    <i class="fas fa-circle-info"></i>
+                    <span>These are wrapper-format links generated from your real short link. The canonical link on your own domain is the direct redirect link above; Google/Search.app wrapper behavior depends on those external services.</span>
+                  </div>
+                <% } %>
+
                 <div class="google-style-details-grid">
                   <div class="google-style-detail">
                     <span>Domain</span>
@@ -4610,10 +4629,16 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             <span>📅 <span class="link-date" data-date="<%= link.createdAt %>"><%= link.createdAt %></span></span>
           </div>
 
+          <% var wrapperLinksForSaved={
+            googleShareUrl:'https://www.google.com/share.google?q='+encodeURIComponent(link.shortCode)+'&link='+encodeURIComponent(link.shortUrl),
+            searchAppUrl:'https://search.app/?link='+encodeURIComponent(link.shortUrl)
+          }; %>
           <div class="google-saved-actions">
             <button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= link.shortUrl %>"><i class="fas fa-copy"></i> Copy</button>
             <a class="btn btn-secondary btn-sm" href="<%= link.shortUrl %>" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> Open</a>
             <button class="btn btn-secondary btn-sm" onclick="generateQRForDomain('<%= link.shortCode %>','<%= link.selectedDomain %>')"><i class="fas fa-qrcode"></i> QR</button>
+            <button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= wrapperLinksForSaved.googleShareUrl %>">Google Share</button>
+            <button type="button" class="btn btn-secondary btn-sm copy-link-btn" data-url="<%= wrapperLinksForSaved.searchAppUrl %>">Search.app</button>
             <a class="btn btn-primary btn-sm" href="/links/<%= link.id %>/stats"><i class="fas fa-chart-line"></i> Statistics</a>
           </div>
         </div>
