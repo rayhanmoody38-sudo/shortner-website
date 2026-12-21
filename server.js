@@ -15,6 +15,7 @@ const crypto = require('crypto');
 require('dotenv').config();
 
 const app = express();
+app.locals.googleSiteVerification = String(process.env.GOOGLE_SITE_VERIFICATION || '').trim();
 const PORT = process.env.PORT || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET || 'change-this-session-secret';
 const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
@@ -40,6 +41,15 @@ const GEO_CACHE_TTL_MS = Math.max(60000, Number(process.env.GEO_CACHE_TTL_MS || 
 const geoCache = new Map();
 
 
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 1 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (String(file.mimetype || '').toLowerCase() !== 'image/png') return cb(new Error('Profile photo must be a PNG file'));
+    cb(null, true);
+  }
+});
+
 const paymentUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024 },
@@ -54,7 +64,7 @@ const paymentUpload = multer({
 app.set('trust proxy', 1);
 
 // ===== DOMAIN CONFIG =====
-const BASE_URL = (process.env.BASE_URL || 'https://thispersonisbrandshortner.com').replace(/\/$/, '');
+const BASE_URL = (process.env.BASE_URL || 'https://thispersonisbrandshortner.fun').replace(/\/$/, '');
 const BASE_HOST = new URL(BASE_URL).hostname.toLowerCase();
 const X_CLIENT_ID=String(process.env.X_CLIENT_ID||'').trim();
 const X_CLIENT_SECRET=String(process.env.X_CLIENT_SECRET||'').trim();
@@ -275,6 +285,24 @@ app.use(session({
     sameSite: 'lax'
   }
 }));
+
+// A privacy-preserving browser installation token. Websites cannot read hardware serials;
+// this secure, HttpOnly cookie is the best browser-supported device binding identifier.
+app.use((req,res,next)=>{
+  const cookieHeader=String(req.headers.cookie||'');
+  const match=cookieHeader.match(/(?:^|;\s*)tpib\.device=([A-Za-z0-9_-]{40,60})(?:;|$)/);
+  let token=match?match[1]:'';
+  if(!token){
+    token=crypto.randomBytes(32).toString('base64url');
+    res.cookie('tpib.device',token,{
+      maxAge:1000*60*60*24*365, httpOnly:true, sameSite:'lax',
+      secure:process.env.NODE_ENV==='production', path:'/'
+    });
+  }
+  req.deviceToken=token;
+  req.deviceTokenHash=sha256(token);
+  next();
+});
 
 app.use(async(req,res,next)=>{
   try{
@@ -511,12 +539,37 @@ async function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_clicks_link_id ON clicks(link_id);
     CREATE INDEX IF NOT EXISTS idx_clicks_created_at ON clicks(created_at);
     CREATE INDEX IF NOT EXISTS idx_online_last_seen ON online_users(last_seen);
+
+    CREATE TABLE IF NOT EXISTS user_devices (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      device_code TEXT NOT NULL UNIQUE,
+      token_hash TEXT NOT NULL,
+      device_label TEXT NOT NULL DEFAULT 'Unknown browser',
+      user_agent TEXT NOT NULL DEFAULT '',
+      ip_address TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','revoked')),
+      first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      approved_at TIMESTAMPTZ,
+      approved_by TEXT NOT NULL DEFAULT '',
+      UNIQUE(user_id,token_hash)
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_devices_user_status ON user_devices(user_id,status,last_seen DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_one_approved_device_per_user ON user_devices(user_id) WHERE status='approved';
+
+    CREATE TABLE IF NOT EXISTS profile_avatars (
+      user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      image_png BYTEA NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE payments ADD COLUMN IF NOT EXISTS device_code TEXT NOT NULL DEFAULT '';
   `);
   for (const domain of AVAILABLE_DOMAINS) {
     await pool.query(`INSERT INTO domain_settings(domain,enabled,maintenance)
       VALUES($1,TRUE,FALSE) ON CONFLICT(domain) DO NOTHING`, [normalizeHost(domain)]);
   }
-  console.log('✅ Full app database tables ready: users, links, clicks, online_users, payments, api, notifications, audit, domains, backups, redeem, settings');
+  console.log('✅ Full app database tables ready: users, links, clicks, online_users, user_devices, profile_avatars, payments, api, notifications, audit, domains, backups, redeem, settings');
   console.log(`🌍 Geo detection: Cloudflare headers + real forwarded IP + geoip-lite${IPINFO_TOKEN ? ' + IPinfo' : ''}`);
 }
 
@@ -809,6 +862,7 @@ function getDeviceInfo(ua='') {
   if(ua.includes('Windows')) os='Windows'; else if(ua.includes('Mac OS')) os='macOS'; else if(ua.includes('Android')) os='Android'; else if(/iPhone|iPad/.test(ua)) os='iOS'; else if(ua.includes('Linux')) os='Linux';
   return {device,browser,os};
 }
+function getDeviceLabel(ua=''){ const d=getDeviceInfo(ua); return `${d.device} · ${d.browser} · ${d.os}`; }
 function normalizeClientIp(ip) {
   let value = String(ip || '').trim();
   if (!value) return '';
@@ -1142,9 +1196,22 @@ async function maybeCreateAutomaticBackup(){
   }catch(e){ console.error('Automatic backup error:',e.message); }
 }
 function renderSocialPreview(req,res,link){
-  const shortUrl=buildShortUrl(link), host=normalizeHost(link.selectedDomain||req.get('host')||BASE_HOST), title=host, description=PREVIEW_DESCRIPTION;
+  const host=normalizeHost(link.selectedDomain||req.get('host')||BASE_HOST);
+  const shortUrl=link.linkType==='google_style'?buildGoogleStyleShortUrl(link):buildShortUrl(link);
+  const brandName='THIS PERSON IS BRAND Shortner';
+  let destinationHost='';
+  try{destinationHost=new URL(link.originalUrl).hostname.replace(/^www\./i,'');}catch(_){}
+  const customTitle=String(link.title||'').trim();
+  const title=customTitle ? `${customTitle} | ${brandName}` : (destinationHost ? `${destinationHost} | ${brandName}` : `${brandName} | Smart Link Sharing`);
+  const description=customTitle
+    ? `Open this short link to view ${customTitle}. Shared with ${brandName}.`
+    : (destinationHost
+      ? `Open this link to visit ${destinationHost}. Shared with ${brandName}.`
+      : (PREVIEW_DESCRIPTION || 'Fast, clean and trackable short links powered by THIS PERSON IS BRAND.'));
+  const imageUrl=`${domainOrigin(host)}/og-brand-card.png`;
   res.set('Cache-Control','public, max-age=300');
-  return res.status(200).type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><link rel="canonical" href="${escapeHtml(shortUrl)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${escapeHtml(title)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${escapeHtml(shortUrl)}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(title)}"><meta name="twitter:description" content="${escapeHtml(description)}"></head><body></body></html>`);
+  res.set('X-Robots-Tag','index, follow, max-image-preview:large');
+  return res.status(200).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><link rel="canonical" href="${escapeHtml(shortUrl)}"><meta name="theme-color" content="#101a38"><meta property="og:type" content="website"><meta property="og:site_name" content="THIS PERSON IS BRAND Shortner"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${escapeHtml(shortUrl)}"><meta property="og:image" content="${escapeHtml(imageUrl)}"><meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="THIS PERSON IS BRAND Shortner — fast, secure smart links"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(imageUrl)}"></head><body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p></main></body></html>`);
 }
 
 async function getUserById(id){ const r=await pool.query('SELECT * FROM users WHERE id=$1',[id]); return mapUser(r.rows[0]); }
@@ -1194,6 +1261,15 @@ async function authMiddleware(req,res,next){
         if (user.accountStatus === 'blocked') {
           delete req.session.user;
           return req.session.save(() => res.redirect('/login?error=' + encodeURIComponent('Your account is blocked. Contact admin.')));
+        }
+        if(!user.isAdmin){
+          const device=await pool.query("SELECT device_code,status FROM user_devices WHERE user_id=$1 AND token_hash=$2 LIMIT 1",[user.id,req.deviceTokenHash||'']);
+          if(!device.rowCount || device.rows[0].status!=='approved'){
+            delete req.session.user;
+            return req.session.save(()=>res.redirect('/device-pending'));
+          }
+          req.deviceCode=device.rows[0].device_code;
+          await pool.query('UPDATE user_devices SET last_seen=NOW() WHERE user_id=$1 AND token_hash=$2',[user.id,req.deviceTokenHash]);
         }
         req.user=user;
         return next();
@@ -1359,6 +1435,16 @@ app.get('/', async (req,res)=>{
   }catch(e){ console.error('Home error:',e); res.status(500).send('Database error: '+e.message); }
 });
 
+// ===== DEVICE APPROVAL =====
+app.get('/device-pending',async(req,res)=>{
+  try{
+    const d=await pool.query("SELECT device_code,status FROM user_devices WHERE token_hash=$1 ORDER BY last_seen DESC LIMIT 1",[req.deviceTokenHash||'']);
+    const deviceCode=d.rows[0]?.device_code||'Not assigned';
+    const status=d.rows[0]?.status||'pending';
+    res.status(403).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Device approval pending</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c1430;color:#eef4ff;font:16px system-ui;padding:24px}.card{max-width:560px;border:1px solid #34446c;background:#172342;border-radius:22px;padding:32px;box-shadow:0 24px 70px #0006}.pill{display:inline-block;color:#ffd36e;background:#57451d;padding:7px 12px;border-radius:30px;font-size:13px}.device{font-size:22px;font-weight:800;letter-spacing:1px;color:#a8c4ff;background:#0c1732;padding:14px;border-radius:12px;margin:16px 0}a{color:#9ebdff}</style></head><body><main class="card"><span class="pill">TBS DEVICE · ${escapeHtml(status.toUpperCase())}</span><h1>Device approval required</h1><p>Your browser installation ID:</p><div class="device">${escapeHtml(deviceCode)}</div><p>The administrator can find this ID in the Device Approval section. Only one approved device can access this account at a time.</p><p>After approval, sign in again from this same browser. Public short-link redirects continue working normally.</p><p><a href="/login">Return to login</a> · <a href="/">Home</a></p></main></body></html>`);
+  }catch(e){res.status(403).send('Device approval required.');}
+});
+
 // ===== LOGIN =====
 app.get('/login',async(req,res)=>{
   try {
@@ -1371,18 +1457,32 @@ app.get('/login',async(req,res)=>{
 app.post('/login',async(req,res)=>{
   try {
     const {telegramId,username,firstName,lastName,email,timezone}=req.body;
-    if(!telegramId||!username||!firstName) return res.redirect('/login?error='+encodeURIComponent('Please fill in all required fields'));
+    if(!telegramId||!username||!firstName||!email) return res.redirect('/login?error='+encodeURIComponent('Telegram ID, username, first name and email are required'));
+    const normalizedEmail=String(email).trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return res.redirect('/login?error='+encodeURIComponent('Enter a valid email address'));
+    const emailOwner=await pool.query("SELECT id FROM users WHERE lower(trim(email))=lower($1) AND trim(email)<>'' AND telegram_id<>$2 LIMIT 1",[normalizedEmail,String(telegramId)]);
+    if(emailOwner.rowCount) return res.redirect('/login?error='+encodeURIComponent('This email is already linked to another account. Use the original account or contact admin.'));
     const displayName=firstName+(lastName?' '+lastName:'');
     const q=await pool.query(`INSERT INTO users(telegram_id,username,first_name,last_name,display_name,email,timezone,last_login)
       VALUES($1,$2,$3,$4,$5,$6,$7,NOW())
       ON CONFLICT(telegram_id) DO UPDATE SET username=EXCLUDED.username,first_name=EXCLUDED.first_name,last_name=EXCLUDED.last_name,display_name=EXCLUDED.display_name,email=CASE WHEN EXCLUDED.email<>'' THEN EXCLUDED.email ELSE users.email END,timezone=EXCLUDED.timezone,last_login=NOW()
       RETURNING *`,[String(telegramId),String(username),String(firstName),String(lastName||''),displayName,String(email||''),String(timezone||'Asia/Dhaka')]);
-    let user=mapUser(q.rows[0]);
-    if (ADMIN_EMAIL && String(user.email || '').toLowerCase() === ADMIN_EMAIL && !user.isAdmin) {
-      const adminRow = await pool.query('UPDATE users SET is_admin=TRUE WHERE id=$1 RETURNING *',[user.id]);
-      user = mapUser(adminRow.rows[0]);
-    }
+    const user=mapUser(q.rows[0]);
+    // Never grant administrator privileges from a self-entered email field.
+    // Admin access is handled only by the separate ADMIN_EMAIL + ADMIN_PASSWORD login
+    // or an administrator account already marked is_admin in the database.
     if (user.accountStatus === 'blocked') return res.redirect('/login?error=' + encodeURIComponent('Your account is blocked. Contact admin.'));
+    if(!user.isAdmin){
+      const ua=String(req.headers['user-agent']||'').slice(0,1000);
+      const deviceCode='TBS-'+crypto.randomBytes(8).toString('hex').toUpperCase();
+      const d=await pool.query(`INSERT INTO user_devices(user_id,device_code,token_hash,device_label,user_agent,ip_address,status)
+        VALUES($1,$2,$3,$4,$5,$6,'pending')
+        ON CONFLICT(user_id,token_hash) DO UPDATE SET last_seen=NOW(),device_label=EXCLUDED.device_label,user_agent=EXCLUDED.user_agent,ip_address=EXCLUDED.ip_address
+        RETURNING device_code,status`,[user.id,deviceCode,req.deviceTokenHash,getDeviceLabel(ua),ua,getRealClientIp(req)]);
+      if(d.rows[0].status!=='approved') return res.redirect('/device-pending');
+      req.deviceCode=d.rows[0].device_code;
+      await pool.query('UPDATE user_devices SET last_seen=NOW() WHERE user_id=$1 AND token_hash=$2',[user.id,req.deviceTokenHash]);
+    }
     await markOnline(user);
     req.session.user={id:user.id,telegramId:user.telegramId,username:user.username,displayName:user.displayName,firstName:user.firstName,email:user.email,profilePhoto:user.profilePhoto,timezone:user.timezone,isAdmin:user.isAdmin};
     const requested=req.session.returnTo; const returnTo=requested&&requested!=='/login'&&requested.startsWith('/')?requested:'/dashboard'; delete req.session.returnTo;
@@ -1461,7 +1561,7 @@ app.get('/my-links',authMiddleware,async(req,res)=>{
     const r=await pool.query('SELECT * FROM links WHERE user_id=$1 ORDER BY created_at DESC',[req.user.id]);
     const links=r.rows.map(mapLink).map(attachLinkUrls);
     const active=await getActiveOnlineUsers();
-    const domainChoices=await getDomainChoices();
+    const domainChoices=getDomainChoicesForUser(freshUser,await getDomainChoices());
     const enabledDomains=domainChoices.filter(d=>d.selectable).map(d=>d.domain);
     res.render('index',{page:'my-links',user:freshUser,links,onlineUsers:active.length,onlineUserList:active.map(u=>({name:u.displayName||u.username||'User'})),countries,error:req.query.error||null,success:req.query.success||null,info:null,shortUrl:null,customDomains:enabledDomains.filter(d=>d!==normalizeHost(BASE_HOST)),availableDomains:enabledDomains,domainChoices,baseDomain:BASE_HOST,baseUrl:BASE_URL});
   }catch(e){console.error('My links page error:',e);res.redirect('/dashboard?error='+encodeURIComponent('Could not load your short links.'));}
@@ -1577,7 +1677,7 @@ async function createToolLink(userId,originalUrl,domain,customSlug,type){let c;t
 
 
 app.get('/x-shortlink',authMiddleware,async(req,res)=>{try{if((await isToolMaintenanceOn('x')) && !(await getAdminState(req)))return res.status(503).send(toolMaintenanceHtml('x'));const u=await getUserById(req.user.id);if(!u.isPremium)return res.redirect('/plans?error='+encodeURIComponent('X Shortlink is available to Premium users only.'));const active=await getActiveOnlineUsers(),choices=getDomainChoicesForUser(u,await getDomainChoices()),x=await getXSettings();res.render('index',{page:'x-shortlink',user:u,onlineUsers:active.length,onlineUserList:active.map(v=>({name:v.displayName||v.username||'User'})),countries,error:req.query.error||null,success:req.query.success||null,info:null,shortUrl:null,customDomains:choices.filter(v=>v.selectable).map(v=>v.domain).filter(v=>v!==normalizeHost(BASE_HOST)),availableDomains:choices.filter(v=>v.selectable).map(v=>v.domain),domainChoices:choices,baseDomain:BASE_HOST,baseUrl:BASE_URL,xConfigured:xConfigured(),xConnected:!!x.x_access_token,xUsername:x.x_username,xOutput:req.query.xOutput||'',xOriginal:req.query.xOriginal||''});}catch(e){res.redirect('/dashboard?error='+encodeURIComponent('Could not open X tool'));}});
-app.post('/x-shortlink/post',authMiddleware,async(req,res)=>{try{if((await isToolMaintenanceOn('x')) && !(await getAdminState(req)))return res.status(503).send(toolMaintenanceHtml('x'));const u=await getUserById(req.user.id);if(!u.isPremium)return res.redirect('/plans?error='+encodeURIComponent('Premium feature only.'));const url=String(req.body.originalUrl||'').trim(),caption=String(req.body.postText||'').trim();const bad=validateDestinationUrl(url);if(bad)return res.redirect('/x-shortlink?error='+encodeURIComponent(bad));const token=await getValidXToken();const text=(caption?caption+'\\n':'')+url;if(text.length>280)return res.redirect('/x-shortlink?error='+encodeURIComponent('Post text exceeds 280 characters.'));const r=await fetch(`${X_API_BASE}/tweets`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({text})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||j.title||'X post failed');const x=await getXSettings();const id=j?.data?.id;if(!id)throw new Error('X did not return post ID');const out=`https://x.com/${x.x_username||'i'}/status/${id}`;await notifyUser(u.id,'X Post created',out,'success');res.redirect('/x-shortlink?success='+encodeURIComponent('X post created.')+'&xOutput='+encodeURIComponent(out)+'&xOriginal='+encodeURIComponent(url));}catch(e){res.redirect('/x-shortlink?error='+encodeURIComponent(e.message||'X failed'));}});
+app.post('/x-shortlink/post',authMiddleware,async(req,res)=>{try{if((await isToolMaintenanceOn('x')) && !(await getAdminState(req)))return res.status(503).send(toolMaintenanceHtml('x'));const u=await getUserById(req.user.id);if(!u.isPremium)return res.redirect('/plans?error='+encodeURIComponent('Premium feature only.'));const url=String(req.body.originalUrl||'').trim(),caption=String(req.body.postText||'').trim();const bad=validateDestinationUrl(url);if(bad)return res.redirect('/x-shortlink?error='+encodeURIComponent(bad));const token=await getValidXToken();const text=(caption?caption+'\n':'')+url;if(text.length>280)return res.redirect('/x-shortlink?error='+encodeURIComponent('Post text exceeds 280 characters.'));const r=await fetch(`${X_API_BASE}/tweets`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({text})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||j.title||'X post failed');const x=await getXSettings();const id=j?.data?.id;if(!id)throw new Error('X did not return post ID');const out=`https://x.com/${x.x_username||'i'}/status/${id}`;await notifyUser(u.id,'X Post created',out,'success');res.redirect('/x-shortlink?success='+encodeURIComponent('X post created.')+'&xOutput='+encodeURIComponent(out)+'&xOriginal='+encodeURIComponent(url));}catch(e){res.redirect('/x-shortlink?error='+encodeURIComponent(e.message||'X failed'));}});
 app.get('/admin/x-connect',adminMiddleware,async(req,res)=>{try{if(!xConfigured())return res.redirect('/admin?error='+encodeURIComponent('Set X_CLIENT_ID, X_CLIENT_SECRET, X_REDIRECT_URI.'));const state=crypto.randomBytes(32).toString('base64url');req.session.xOAuthState=state;const u=new URL(X_AUTHORIZE_URL);u.searchParams.set('response_type','code');u.searchParams.set('client_id',X_CLIENT_ID);u.searchParams.set('redirect_uri',X_REDIRECT_URI);u.searchParams.set('scope',X_SCOPES);u.searchParams.set('state',state);u.searchParams.set('code_challenge',state);u.searchParams.set('code_challenge_method','plain');res.redirect(u.toString());}catch(e){res.redirect('/admin?error='+encodeURIComponent(e.message));}});
 app.get('/x/oauth/callback',adminMiddleware,async(req,res)=>{try{const code=String(req.query.code||''),state=String(req.query.state||'');if(!code||state!==String(req.session.xOAuthState||''))throw new Error('Invalid OAuth state');const basic=Buffer.from(`${X_CLIENT_ID}:${X_CLIENT_SECRET}`).toString('base64');const body=new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:X_REDIRECT_URI,code_verifier:state,client_id:X_CLIENT_ID});const r=await fetch(X_TOKEN_URL,{method:'POST',headers:{Authorization:`Basic ${basic}`,'Content-Type':'application/x-www-form-urlencoded'},body});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.detail||'Token exchange failed');await saveXToken(j,'admin-oauth');const me=await fetch(`${X_API_BASE}/users/me`,{headers:{Authorization:`Bearer ${j.access_token}`}});const mj=await me.json().catch(()=>({}));if(!me.ok||!mj.data)throw new Error('Could not read X account');await setX('x_username',mj.data.username||'','admin-oauth');await setX('x_user_id',mj.data.id||'','admin-oauth');delete req.session.xOAuthState;res.redirect('/admin?success='+encodeURIComponent(`Connected @${mj.data.username}`));}catch(e){res.redirect('/admin?error='+encodeURIComponent(e.message));}});
 app.post('/admin/x-disconnect',adminMiddleware,async(req,res)=>{try{for(const k of ['x_access_token','x_refresh_token','x_token_expires_at','x_username','x_user_id'])await setX(k,'',ADMIN_EMAIL||'admin');res.redirect('/admin?success='+encodeURIComponent('X disconnected'));}catch(e){res.redirect('/admin?error='+encodeURIComponent(e.message));}});
@@ -1898,20 +1998,35 @@ app.post('/links/:id/update',authMiddleware,async(req,res)=>{
     if(newUrl && !/^https?:\/\//i.test(newUrl)) newUrl='https://'+newUrl;
     if(!Number.isFinite(id)||id<=0)return res.redirect('/my-links?error='+encodeURIComponent('Invalid link ID'));
     if(!newUrl)return res.redirect('/my-links?error='+encodeURIComponent('Please enter a destination URL'));
-
     const unsafe=validateDestinationUrl(newUrl);
     if(unsafe)return res.redirect('/my-links?error='+encodeURIComponent(unsafe));
+
+    const owner=await getUserById(req.user.id);
+    const current=await pool.query('SELECT id,selected_domain,short_code FROM links WHERE id=$1 AND user_id=$2 LIMIT 1',[id,req.user.id]);
+    if(!current.rowCount)return res.redirect('/my-links?error='+encodeURIComponent('Link not found or you do not own this link'));
+    const oldDomain=normalizeHost(current.rows[0].selected_domain||BASE_HOST);
+    const askedDomain=String(req.body.domain||oldDomain).trim();
+    const newDomain=normalizeHost(askedDomain);
+    const choices=getDomainChoicesForUser(owner,await getDomainChoices());
+    const allowedDomains=choices.filter(d=>d.selectable).map(d=>normalizeHost(d.domain));
+    if(!allowedDomains.includes(newDomain))return res.redirect('/my-links?error='+encodeURIComponent('This domain is unavailable for your current plan.'));
+    if(!(await isDomainEnabled(newDomain)))return res.redirect('/my-links?error='+encodeURIComponent('Selected domain is disabled or under maintenance.'));
+    if(newDomain!==oldDomain){
+      const duplicate=await pool.query('SELECT 1 FROM links WHERE LOWER(selected_domain)=LOWER($1) AND short_code=$2 AND id<>$3 LIMIT 1',[newDomain,current.rows[0].short_code,id]);
+      if(duplicate.rowCount)return res.redirect('/my-links?error='+encodeURIComponent('This short code is already used on the selected domain.'));
+    }
     const outputType=normalizeGoogleOutputType(req.body.outputType);
+    const previewTitle=String(req.body.title||'').trim().slice(0,180);
     const q=await pool.query(
-      `UPDATE links SET original_url=$1,
-       google_output_type=CASE WHEN link_type='google_style' THEN $2 ELSE google_output_type END,
-       updated_at=NOW() WHERE id=$3 AND user_id=$4 RETURNING id,selected_domain,short_code`,
-      [newUrl,outputType,id,req.user.id]
+      `UPDATE links SET original_url=$1,selected_domain=$2,title=$3,
+       google_output_type=CASE WHEN link_type='google_style' THEN $4 ELSE google_output_type END,
+       updated_at=NOW() WHERE id=$5 AND user_id=$6 RETURNING id,selected_domain,short_code`,
+      [newUrl,newDomain,previewTitle,outputType,id,req.user.id]
     );
     if(!q.rowCount)return res.redirect('/my-links?error='+encodeURIComponent('Link not found or you do not own this link'));
+    invalidateRedirectCache(oldDomain,q.rows[0].short_code);
     invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);
-
-    await notifyUser(req.user.id,'Short link updated','Your destination URL and available wrapper preference were updated successfully.','success');
+    await notifyUser(req.user.id,'Short link updated','Destination, redirect domain and wrapper preference were updated successfully.','success');
     res.redirect('/my-links?success='+encodeURIComponent('Link updated successfully!')+'#link-'+id);
   }catch(e){
     console.error('User link update error:',e);
@@ -2003,10 +2118,79 @@ app.post('/delete-link/:id',authMiddleware,async(req,res)=>{
 
 // ===== USER APIs =====
 app.get('/api/user-data',authMiddleware,async(req,res)=>{
-  try{const user=await getUserById(req.user.id);const [lr,cr]=await Promise.all([pool.query('SELECT COUNT(*)::int AS count FROM links WHERE user_id=$1',[user.id]),pool.query('SELECT COUNT(*)::int AS count FROM clicks WHERE user_id=$1 AND is_bot=FALSE',[user.id])]);const fields=['displayName','email','username','firstName','lastName'];const filled=fields.filter(f=>user[f]).length;res.json({...user,totalLinks:Number(lr.rows[0].count),totalClicks:Number(cr.rows[0].count),completion:Math.round(filled/fields.length*100)});}catch(e){res.status(500).json({error:'Failed to load user data'});}
+  try{
+    const user=await getUserById(req.user.id);
+    const [lr,cr,dr]=await Promise.all([
+      pool.query('SELECT COUNT(*)::int AS count FROM links WHERE user_id=$1',[user.id]),
+      pool.query('SELECT COUNT(*)::int AS count FROM clicks WHERE user_id=$1 AND is_bot=FALSE',[user.id]),
+      pool.query('SELECT device_code,status,device_label,last_seen FROM user_devices WHERE user_id=$1 AND token_hash=$2 LIMIT 1',[user.id,req.deviceTokenHash||''])
+    ]);
+    const fields=['displayName','email','username','firstName','lastName'];
+    const filled=fields.filter(f=>user[f]).length;
+    const device=dr.rows[0]||{};
+    res.json({...user,totalLinks:Number(lr.rows[0].count),totalClicks:Number(cr.rows[0].count),completion:Math.round(filled/fields.length*100),deviceId:device.device_code||'Admin device',deviceStatus:device.status||'admin-bypass',deviceLabel:device.device_label||'Administrator account',deviceLastSeen:toIso(device.last_seen)});
+  }catch(e){res.status(500).json({error:'Failed to load user data'});}
+});
+
+function isValidSquarePng(buffer){
+  if(!Buffer.isBuffer(buffer)||buffer.length<24) return false;
+  const signature=Buffer.from([137,80,78,71,13,10,26,10]);
+  return buffer.subarray(0,8).equals(signature)&&buffer.toString('ascii',12,16)==='IHDR'&&buffer.readUInt32BE(16)===512&&buffer.readUInt32BE(20)===512;
+}
+app.get('/profile/avatar/:id',async(req,res)=>{
+  try{
+    const ownerId=Number(req.params.id);
+    let permitted=!!req.session?.admin;
+    if(req.session?.user?.id){const viewer=await getUserById(req.session.user.id);permitted=permitted||!!viewer?.isAdmin||Number(req.session.user.id)===ownerId;}
+    if(!Number.isSafeInteger(ownerId)||!permitted) return res.sendStatus(403);
+    const q=await pool.query('SELECT image_png,updated_at FROM profile_avatars WHERE user_id=$1',[ownerId]);
+    if(!q.rowCount) return res.sendStatus(404);
+    res.set('Content-Type','image/png');
+    res.set('Cache-Control','private, max-age=300');
+    res.set('ETag','"avatar-'+ownerId+'-'+new Date(q.rows[0].updated_at).getTime()+'"');
+    res.send(q.rows[0].image_png);
+  }catch(e){res.sendStatus(500);}
+});
+app.post('/api/profile/avatar',authMiddleware,(req,res)=>{
+  avatarUpload.single('avatar')(req,res,async(err)=>{
+    if(err) return res.status(400).json({error:err.code==='LIMIT_FILE_SIZE'?'PNG must be 1 MB or smaller':err.message||'Invalid PNG upload'});
+    try{
+      if(!req.file) return res.status(400).json({error:'Choose a PNG image'});
+      if(!isValidSquarePng(req.file.buffer)) return res.status(400).json({error:'Image must be PNG, exactly 512 × 512 pixels'});
+      await pool.query(`INSERT INTO profile_avatars(user_id,image_png,updated_at) VALUES($1,$2,NOW())
+        ON CONFLICT(user_id) DO UPDATE SET image_png=EXCLUDED.image_png,updated_at=NOW()`,[req.user.id,req.file.buffer]);
+      const photo=`/profile/avatar/${req.user.id}?v=${Date.now()}`;
+      await pool.query('UPDATE users SET profile_photo=$1 WHERE id=$2',[photo,req.user.id]);
+      req.session.user.profilePhoto=photo;
+      res.json({success:true,profilePhoto:photo});
+    }catch(e){console.error('Avatar upload error:',e);res.status(500).json({error:'Could not save profile photo'});}
+  });
+});
+app.post('/api/profile/avatar/remove',authMiddleware,async(req,res)=>{
+  try{
+    await pool.query('DELETE FROM profile_avatars WHERE user_id=$1',[req.user.id]);
+    await pool.query("UPDATE users SET profile_photo='' WHERE id=$1",[req.user.id]);
+    req.session.user.profilePhoto='';
+    res.json({success:true,profilePhoto:''});
+  }catch(e){res.status(500).json({error:'Could not remove profile photo'});}
 });
 app.post('/api/update-profile',authMiddleware,async(req,res)=>{
-  try{const current=await getUserById(req.user.id);const first=req.body.firstName!==undefined?String(req.body.firstName):current.firstName,last=req.body.lastName!==undefined?String(req.body.lastName):current.lastName,display=req.body.displayName!==undefined?String(req.body.displayName):(first+(last?' '+last:'')),email=req.body.email!==undefined?String(req.body.email):current.email,photo=req.body.profilePhoto!==undefined?String(req.body.profilePhoto):current.profilePhoto,tz=req.body.timezone!==undefined?String(req.body.timezone):current.timezone;const q=await pool.query('UPDATE users SET first_name=$1,last_name=$2,display_name=$3,email=$4,profile_photo=$5,timezone=$6 WHERE id=$7 RETURNING *',[first,last,display,email,photo,tz,current.id]);const user=mapUser(q.rows[0]);await markOnline(user);Object.assign(req.session.user,{displayName:user.displayName,firstName:user.firstName,email:user.email,profilePhoto:user.profilePhoto,timezone:user.timezone});res.json({success:true,user});}catch(e){res.status(500).json({error:'Failed to update profile'});}
+  try{
+    const current=await getUserById(req.user.id);
+    const first=req.body.firstName!==undefined?String(req.body.firstName):current.firstName;
+    const last=req.body.lastName!==undefined?String(req.body.lastName):current.lastName;
+    const display=req.body.displayName!==undefined?String(req.body.displayName):(first+(last?' '+last:''));
+    const email=req.body.email!==undefined?String(req.body.email).trim().toLowerCase():current.email;
+    if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({error:'Enter a valid email address'});
+    const owner=email?await pool.query("SELECT id FROM users WHERE lower(trim(email))=lower($1) AND trim(email)<>'' AND id<>$2 LIMIT 1",[email,current.id]):{rowCount:0};
+    if(owner.rowCount) return res.status(409).json({error:'This email is already linked to another account'});
+    const photo=current.profilePhoto;
+    const tz=req.body.timezone!==undefined?String(req.body.timezone):current.timezone;
+    const q=await pool.query('UPDATE users SET first_name=$1,last_name=$2,display_name=$3,email=$4,profile_photo=$5,timezone=$6 WHERE id=$7 RETURNING *',[first,last,display,email,photo,tz,current.id]);
+    const user=mapUser(q.rows[0]);await markOnline(user);
+    Object.assign(req.session.user,{displayName:user.displayName,firstName:user.firstName,email:user.email,profilePhoto:user.profilePhoto,timezone:user.timezone});
+    res.json({success:true,user});
+  }catch(e){res.status(500).json({error:'Failed to update profile'});}
 });
 app.post('/api/update-timezone',authMiddleware,async(req,res)=>{
   try{if(!req.body.timezone)return res.status(400).json({error:'Timezone is required'});await pool.query('UPDATE users SET timezone=$1 WHERE id=$2',[String(req.body.timezone),req.user.id]);req.session.user.timezone=String(req.body.timezone);res.json({success:true,timezone:req.body.timezone});}catch(e){res.status(500).json({error:'Failed to update timezone'});}
@@ -2076,14 +2260,35 @@ app.post('/api-access/toggle', authMiddleware, async(req,res)=>{
 });
 
 
-// Premium REST API
+// Premium REST API — account-scoped only. Admin endpoints are intentionally not exposed.
+function apiLinkResult(row){
+  const link=attachLinkUrls(mapLink(row));
+  const variants=link.linkType==='google_style'?{
+    googleShare:link.googleShareUrl,
+    searchApp:link.searchAppUrl,
+    direct:link.directUrl
+  }:{direct:link.shortUrl};
+  return {
+    id:link.id,linkType:link.linkType,shortCode:link.shortCode,domain:link.selectedDomain,
+    title:link.title||'',destination:link.originalUrl,shortUrl:link.displayUrl||link.shortUrl,
+    primaryFormat:link.googleOutputType||'direct',links:variants,
+    isActive:link.isActive,isExpired:link.isExpired,clicks:link.clicks,
+    passwordProtected:link.passwordEnabled,expiresAt:link.expiresAt,createdAt:link.createdAt,updatedAt:link.updatedAt
+  };
+}
+
 app.post('/api/v1/shorten', authenticateApiKey, async(req,res)=>{
   try{
     const user=req.apiUser;
     const originalUrl=String(req.body.url||req.body.originalUrl||'').trim();
     const customSlug=String(req.body.customSlug||'').trim();
+    const previewTitle=String(req.body.title||'').trim().slice(0,180);
     const requestedDomain=normalizeHost(req.body.domain||BASE_HOST);
-    const enabled=await getEnabledDomains();
+    const linkType=String(req.body.linkType||req.body.type||'standard').trim().toLowerCase();
+    const allowedTypes=['standard','google_style','canva'];
+    if(!allowedTypes.includes(linkType))return res.status(400).json({error:'Unsupported linkType. Use standard, google_style or canva.'});
+    if(linkType==='canva'&&!isCanvaUrl(originalUrl))return res.status(400).json({error:'For linkType=canva, enter a valid Canva URL.'});
+    const enabled=(await getEnabledDomains()).map(normalizeHost);
     if(!enabled.includes(requestedDomain))return res.status(400).json({error:'Domain is unavailable or disabled'});
     const unsafe=validateDestinationUrl(originalUrl); if(unsafe)return res.status(400).json({error:unsafe});
     let shortCode=customSlug;
@@ -2093,19 +2298,20 @@ app.post('/api/v1/shorten', authenticateApiKey, async(req,res)=>{
       if(ex.rowCount)return res.status(409).json({error:'customSlug already exists on this domain'});
     } else {
       for(let i=0;i<12;i++){const c=generateShortCode();const ex=await pool.query('SELECT 1 FROM links WHERE selected_domain=$1 AND short_code=$2',[requestedDomain,c]);if(!ex.rowCount){shortCode=c;break;}}
+      if(!shortCode)return res.status(503).json({error:'Could not generate a unique short code. Try again.'});
     }
-    let expiresAt=null; const days=Number(req.body.expiresIn||0); if(days>0)expiresAt=new Date(Date.now()+days*86400000);
+    let expiresAt=null; const days=Number(req.body.expiresIn||0); if(days>0){if(days>3650)return res.status(400).json({error:'expiresIn cannot exceed 3650 days'});expiresAt=new Date(Date.now()+days*86400000);}
     const password=String(req.body.password||'').trim();
-    const q=await pool.query(`INSERT INTO links(user_id,selected_domain,original_url,short_code,custom_slug,expires_at,password_hash,password_enabled)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [user.id,requestedDomain,originalUrl,shortCode,customSlug||null,expiresAt,password?hashLinkPassword(password):null,!!password]);
+    const outputType=normalizeGoogleOutputType(req.body.outputType||req.body.primaryFormat);
+    const q=await pool.query(`INSERT INTO links(user_id,selected_domain,original_url,short_code,custom_slug,expires_at,password_hash,password_enabled,link_type,google_output_type,title)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [user.id,requestedDomain,originalUrl,shortCode,customSlug||null,expiresAt,password?hashLinkPassword(password):null,!!password,linkType,outputType,previewTitle]);
     await pool.query('UPDATE users SET total_links=total_links+1,lifetime_links_created=lifetime_links_created+1 WHERE id=$1',[user.id]);
     setCachedRedirect(requestedDomain,shortCode,q.rows[0]);
-    const link=mapLink(q.rows[0]),shortUrl=buildShortUrl(link);
-    res.status(201).json({success:true,id:link.id,shortUrl,domain:link.selectedDomain,shortCode:link.shortCode,expiresAt:link.expiresAt,passwordProtected:link.passwordEnabled});
+    res.status(201).json({success:true,link:apiLinkResult(q.rows[0])});
   }catch(e){console.error('API shorten error:',e);res.status(500).json({error:'Could not create short link'});}
 });
-// ===== V7.17 BOT/API DOMAIN SYNC + LINK EDIT =====
+
 app.get('/api/v1/domains', authenticateApiKey, async(req,res)=>{
   try{
     const domains=await getDomainChoices();
@@ -2113,27 +2319,156 @@ app.get('/api/v1/domains', authenticateApiKey, async(req,res)=>{
   }catch(e){console.error('API domains error:',e);res.status(500).json({error:'Could not load domains'});}
 });
 
+app.get('/api/v1/links', authenticateApiKey, async(req,res)=>{
+  try{
+    const limit=Math.min(500,Math.max(1,Number.parseInt(req.query.limit||'100',10)||100));
+    const q=await pool.query('SELECT * FROM links WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2',[req.apiUser.id,limit]);
+    res.json({links:q.rows.map(apiLinkResult)});
+  }catch(e){res.status(500).json({error:'Could not load links'});}
+});
+
+app.get('/api/v1/links/:id', authenticateApiKey, async(req,res)=>{
+  try{
+    const id=Number(req.params.id); if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:'Invalid link ID'});
+    const q=await pool.query('SELECT * FROM links WHERE id=$1 AND user_id=$2 LIMIT 1',[id,req.apiUser.id]);
+    if(!q.rowCount)return res.status(404).json({error:'Link not found'});
+    res.json({link:apiLinkResult(q.rows[0])});
+  }catch(e){res.status(500).json({error:'Could not load link'});}
+});
+
 app.patch('/api/v1/links/:id', authenticateApiKey, async(req,res)=>{
   try{
     const id=Number(req.params.id);
     if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:'Invalid link ID'});
-    const originalUrl=String(req.body.url||req.body.originalUrl||'').trim();
-    if(!originalUrl)return res.status(400).json({error:'Destination URL is required'});
+    const current=await pool.query('SELECT * FROM links WHERE id=$1 AND user_id=$2 LIMIT 1',[id,req.apiUser.id]);
+    if(!current.rowCount)return res.status(404).json({error:'Link not found or not owned by this API account'});
+    const row=current.rows[0];
+    const originalUrl=String(req.body.url||req.body.originalUrl||row.original_url||'').trim();
     const unsafe=validateDestinationUrl(originalUrl);if(unsafe)return res.status(400).json({error:unsafe});
-    const q=await pool.query(`UPDATE links SET original_url=$1,updated_at=NOW() WHERE id=$2 AND user_id=$3 RETURNING *`,[originalUrl,id,req.apiUser.id]);
-    if(!q.rowCount)return res.status(404).json({error:'Link not found or not owned by this API account'});
-    invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);
-    const link=mapLink(q.rows[0]);
-    res.json({success:true,id:link.id,shortUrl:buildShortUrl(link),originalUrl:link.originalUrl,domain:link.selectedDomain,shortCode:link.shortCode,updatedAt:link.updatedAt});
+    const nextDomain=normalizeHost(req.body.domain||row.selected_domain||BASE_HOST);
+    const enabled=(await getEnabledDomains()).map(normalizeHost);
+    if(!enabled.includes(nextDomain))return res.status(400).json({error:'Domain is unavailable or disabled'});
+    if(nextDomain!==normalizeHost(row.selected_domain)){
+      const duplicate=await pool.query('SELECT 1 FROM links WHERE LOWER(selected_domain)=LOWER($1) AND short_code=$2 AND id<>$3 LIMIT 1',[nextDomain,row.short_code,id]);
+      if(duplicate.rowCount)return res.status(409).json({error:'Short code already exists on the selected domain'});
+    }
+    let isActive=row.is_active;
+    if(typeof req.body.isActive==='boolean')isActive=req.body.isActive;
+    let expiresAt=row.expires_at;
+    if(Object.prototype.hasOwnProperty.call(req.body,'expiresIn')){
+      const days=Number(req.body.expiresIn);
+      if(!Number.isFinite(days)||days<0||days>3650)return res.status(400).json({error:'expiresIn must be between 0 and 3650 days'});
+      expiresAt=days===0?null:new Date(Date.now()+days*86400000);
+    }
+    const outputType=normalizeGoogleOutputType(req.body.outputType||req.body.primaryFormat||row.google_output_type);
+    const previewTitle=Object.prototype.hasOwnProperty.call(req.body,'title')?String(req.body.title||'').trim().slice(0,180):String(row.title||'');
+    const changesPassword=Object.prototype.hasOwnProperty.call(req.body,'password');
+    const newPassword=changesPassword?String(req.body.password||'').trim():'';
+    const q=await pool.query(`UPDATE links SET original_url=$1,selected_domain=$2,is_active=$3,expires_at=$4,title=$5,
+      google_output_type=CASE WHEN link_type='google_style' THEN $6 ELSE google_output_type END,
+      password_hash=CASE WHEN $7 THEN $8 ELSE password_hash END,
+      password_enabled=CASE WHEN $7 THEN $9 ELSE password_enabled END,updated_at=NOW()
+      WHERE id=$10 AND user_id=$11 RETURNING *`,
+      [originalUrl,nextDomain,isActive,expiresAt,previewTitle,outputType,changesPassword,newPassword?hashLinkPassword(newPassword):null,!!newPassword,id,req.apiUser.id]);
+    invalidateRedirectCache(row.selected_domain,row.short_code);
+    invalidateRedirectCache(nextDomain,row.short_code);
+    if(isActive)setCachedRedirect(nextDomain,row.short_code,q.rows[0]);
+    res.json({success:true,link:apiLinkResult(q.rows[0])});
   }catch(e){console.error('API link edit error:',e);res.status(500).json({error:'Could not update short link'});}
 });
 
-app.get('/api/v1/links', authenticateApiKey, async(req,res)=>{
+app.post('/api/v1/links/:id/toggle', authenticateApiKey, async(req,res)=>{
   try{
-    const q=await pool.query('SELECT * FROM links WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100',[req.apiUser.id]);
-    res.json({links:q.rows.map(mapLink).map(l=>({...l,shortUrl:buildShortUrl(l)}))});
-  }catch(e){res.status(500).json({error:'Could not load links'});}
+    const id=Number(req.params.id);if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:'Invalid link ID'});
+    const current=await pool.query('SELECT id,is_active,selected_domain,short_code FROM links WHERE id=$1 AND user_id=$2',[id,req.apiUser.id]);
+    if(!current.rowCount)return res.status(404).json({error:'Link not found'});
+    const next=typeof req.body.isActive==='boolean'?req.body.isActive:!current.rows[0].is_active;
+    const q=await pool.query('UPDATE links SET is_active=$1,updated_at=NOW() WHERE id=$2 AND user_id=$3 RETURNING *',[next,id,req.apiUser.id]);
+    invalidateRedirectCache(current.rows[0].selected_domain,current.rows[0].short_code);
+    if(next)setCachedRedirect(q.rows[0].selected_domain,q.rows[0].short_code,q.rows[0]);
+    res.json({success:true,isActive:next,link:apiLinkResult(q.rows[0])});
+  }catch(e){res.status(500).json({error:'Could not change link status'});}
 });
+
+app.delete('/api/v1/links/:id', authenticateApiKey, async(req,res)=>{
+  try{
+    const id=Number(req.params.id);if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:'Invalid link ID'});
+    const q=await pool.query('DELETE FROM links WHERE id=$1 AND user_id=$2 RETURNING id,selected_domain,short_code',[id,req.apiUser.id]);
+    if(!q.rowCount)return res.status(404).json({error:'Link not found'});
+    invalidateRedirectCache(q.rows[0].selected_domain,q.rows[0].short_code);
+    await pool.query('UPDATE users SET total_links=GREATEST(total_links-1,0) WHERE id=$1',[req.apiUser.id]);
+    res.json({success:true,deletedId:id});
+  }catch(e){res.status(500).json({error:'Could not delete link'});}
+});
+
+app.get('/api/v1/links/:id/qr', authenticateApiKey, async(req,res)=>{
+  try{
+    const id=Number(req.params.id);if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:'Invalid link ID'});
+    const q=await pool.query('SELECT * FROM links WHERE id=$1 AND user_id=$2 LIMIT 1',[id,req.apiUser.id]);
+    if(!q.rowCount)return res.status(404).json({error:'Link not found'});
+    const link=mapLink(q.rows[0]);
+    const url=link.linkType==='google_style'?buildGoogleStyleShortUrl(link):buildShortUrl(link);
+    const qr=await QRCode.toDataURL(url,{errorCorrectionLevel:'H',margin:2,scale:8,width:420});
+    res.json({url,qr});
+  }catch(e){res.status(500).json({error:'Could not generate QR code'});}
+});
+
+app.get('/api/v1/links/:id/stats', authenticateApiKey, async(req,res)=>{
+  try{
+    const id=Number(req.params.id);if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:'Invalid link ID'});
+    const own=await pool.query('SELECT id FROM links WHERE id=$1 AND user_id=$2',[id,req.apiUser.id]);
+    if(!own.rowCount)return res.status(404).json({error:'Link not found'});
+    const q=await pool.query(`SELECT COUNT(*) FILTER (WHERE is_bot=FALSE)::bigint AS real_clicks,
+      COUNT(*) FILTER (WHERE is_bot=TRUE)::bigint AS bot_clicks,
+      COUNT(DISTINCT NULLIF(ip_address,'')) FILTER (WHERE is_bot=FALSE)::bigint AS unique_visitors
+      FROM clicks WHERE link_id=$1 AND user_id=$2`,[id,req.apiUser.id]);
+    res.json({linkId:id,realClicks:Number(q.rows[0].real_clicks),botClicks:Number(q.rows[0].bot_clicks),uniqueVisitors:Number(q.rows[0].unique_visitors)});
+  }catch(e){res.status(500).json({error:'Could not load link statistics'});}
+});
+
+app.post('/api/v1/links/:id/auto-update', authenticateApiKey, async(req,res)=>{
+  try{
+    const id=Number(req.params.id),nextUrl=String(req.body.url||req.body.autoUpdateUrl||'').trim();
+    const threshold=Number.parseInt(req.body.threshold||req.body.autoUpdateThreshold,10);
+    if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:'Invalid link ID'});
+    const unsafe=validateDestinationUrl(nextUrl);if(unsafe)return res.status(400).json({error:unsafe});
+    if(!Number.isInteger(threshold)||threshold<1||threshold>1000000)return res.status(400).json({error:'threshold must be between 1 and 1000000'});
+    const q=await pool.query(`UPDATE links SET auto_update_url=$1,auto_update_threshold=$2,auto_update_enabled=TRUE,
+      auto_update_start_clicks=(SELECT COUNT(*) FROM clicks WHERE link_id=$3 AND is_bot=FALSE),auto_update_switched_at=NOW(),updated_at=NOW()
+      WHERE id=$3 AND user_id=$4 RETURNING id,auto_update_url,auto_update_threshold,auto_update_enabled`,[nextUrl,threshold,id,req.apiUser.id]);
+    if(!q.rowCount)return res.status(404).json({error:'Link not found'});
+    res.json({success:true,autoUpdate:{enabled:true,url:q.rows[0].auto_update_url,threshold:q.rows[0].auto_update_threshold}});
+  }catch(e){res.status(500).json({error:'Could not configure automatic link update'});}
+});
+
+app.delete('/api/v1/links/:id/auto-update', authenticateApiKey, async(req,res)=>{
+  try{
+    const id=Number(req.params.id);if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:'Invalid link ID'});
+    const q=await pool.query('UPDATE links SET auto_update_enabled=FALSE,updated_at=NOW() WHERE id=$1 AND user_id=$2 RETURNING id',[id,req.apiUser.id]);
+    if(!q.rowCount)return res.status(404).json({error:'Link not found'});
+    res.json({success:true,autoUpdateEnabled:false});
+  }catch(e){res.status(500).json({error:'Could not disable automatic link update'});}
+});
+
+app.post('/api/v1/x/post', authenticateApiKey, async(req,res)=>{
+  try{
+    if(await isToolMaintenanceOn('x'))return res.status(503).json({error:'X Shortlink is under maintenance'});
+    const url=String(req.body.url||req.body.originalUrl||'').trim();
+    const caption=String(req.body.text||req.body.postText||'').trim();
+    const bad=validateDestinationUrl(url);if(bad)return res.status(400).json({error:bad});
+    const token=await getValidXToken();
+    const text=(caption?caption+'\n':'')+url;
+    if(text.length>280)return res.status(400).json({error:'Post text exceeds 280 characters'});
+    const r=await fetch(`${X_API_BASE}/tweets`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({text})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.detail||j.title||'X post failed');
+    const x=await getXSettings(),postId=j?.data?.id;
+    if(!postId)throw new Error('X did not return post ID');
+    const postUrl=`https://x.com/${x.x_username||'i'}/status/${postId}`;
+    res.status(201).json({success:true,postUrl,postId,text});
+  }catch(e){console.error('API X post error:',e);res.status(502).json({error:e.message||'Could not create X post'});}
+});
+
 app.get('/api/v1/stats', authenticateApiKey, async(req,res)=>{
   try{
     const q=await pool.query(`SELECT COUNT(*) FILTER (WHERE is_bot=FALSE)::bigint AS real_clicks,
@@ -2250,8 +2585,10 @@ app.post('/payments', authMiddleware, paymentUpload.single('screenshot'), async 
     if (!req.file) return res.redirect('/plans?error='+encodeURIComponent('Upload payment screenshot'));
 
     const amount = expectedPlanAmount(months);
-    await pool.query(`INSERT INTO payments(user_id,plan_months,amount,method,transaction_id,screenshot,screenshot_mime)
-      VALUES($1,$2,$3,$4,$5,$6,$7)`,[req.user.id,months,amount,method,txn,req.file.buffer,req.file.mimetype]);
+    const currentDevice=await pool.query("SELECT device_code FROM user_devices WHERE user_id=$1 AND token_hash=$2 AND status='approved' LIMIT 1",[req.user.id,req.deviceTokenHash||'']);
+    const paymentDeviceCode=currentDevice.rows[0]?.device_code||'';
+    await pool.query(`INSERT INTO payments(user_id,plan_months,amount,method,transaction_id,screenshot,screenshot_mime,device_code)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[req.user.id,months,amount,method,txn,req.file.buffer,req.file.mimetype,paymentDeviceCode]);
 
     await notifyUser(req.user.id,'Payment submitted',
       method==='binance' ? 'Your Binance payment proof and Order ID are pending admin review.' : 'Your Send Money payment is pending admin review.',
@@ -2474,13 +2811,16 @@ app.get('/admin', adminMiddleware, async (req,res)=>{
       pool.query("SELECT setting_key,setting_value FROM site_settings WHERE setting_key IN ('maintenance_message','maintenance_eta','maintenance_until')"),
       pool.query("SELECT setting_key,setting_value FROM site_settings WHERE setting_key IN ('x_tool_maintenance','canva_tool_maintenance')")
     ]);
+    const adminDevicesR=await pool.query(`SELECT d.*,u.display_name,u.username,u.email,u.telegram_id
+      FROM user_devices d JOIN users u ON u.id=d.user_id
+      ORDER BY CASE d.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,d.last_seen DESC LIMIT 1000`);
     const userRealMap=new Map(userRealStatsR.rows.map(r=>[Number(r.id),{
       realClicks:Number(r.real_clicks||0),botClicks:Number(r.bot_clicks||0),uniqueVisitors:Number(r.unique_visitors||0)
     }]));
     const users=usersR.rows.map(mapUser).map(u=>({...u,...(userRealMap.get(u.id)||{realClicks:0,botClicks:0,uniqueVisitors:0})}));
     res.render('index',{page:'admin',user:req.session?.user?.id?await getUserById(req.session.user.id):null,onlineUsers:active.length,onlineUserList:active.map(u=>({name:u.displayName||u.username||'User'})),countries,
       error:req.query.error||null,success:req.query.success||null,info:null,shortUrl:null,customDomains:CUSTOM_DOMAINS,availableDomains:AVAILABLE_DOMAINS,baseDomain:BASE_HOST,baseUrl:BASE_URL,
-      adminUsers:users,adminLinks:linksR.rows,adminPayments:payR.rows,adminAudit:auditR.rows,adminDomains:domainsR.rows,adminBackups:backupsR.rows,adminAnnouncements:announcementsR.rows,adminTopCountries:topCountriesR.rows,adminTopUserCountries:topUserCountriesR.rows,
+      adminUsers:users,adminDevices:adminDevicesR.rows,adminLinks:linksR.rows,adminPayments:payR.rows,adminAudit:auditR.rows,adminDomains:domainsR.rows,adminBackups:backupsR.rows,adminAnnouncements:announcementsR.rows,adminTopCountries:topCountriesR.rows,adminTopUserCountries:topUserCountriesR.rows,
       adminRedeemCodes:redeemCodesR.rows,adminRedeemUsers:redeemUsersR.rows,
       siteMaintenanceOn:!!maintenanceR.rowCount && String(maintenanceR.rows[0].setting_value||'').toLowerCase()==='on',
       siteMaintenanceUpdated:maintenanceR.rowCount?maintenanceR.rows[0]:null,
@@ -2497,6 +2837,31 @@ app.get('/admin', adminMiddleware, async (req,res)=>{
   }catch(e){console.error('Admin page error:',e);res.redirect('/admin/login?error='+encodeURIComponent('Admin page database error'));}
 });
 
+
+app.post('/admin/devices/:id/approve',adminMiddleware,async(req,res)=>{
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    const q=await client.query('SELECT * FROM user_devices WHERE id=$1 FOR UPDATE',[Number(req.params.id)]);
+    if(!q.rowCount) throw new Error('Device request not found');
+    const d=q.rows[0];
+    await client.query("UPDATE user_devices SET status='revoked' WHERE user_id=$1 AND status='approved'",[d.user_id]);
+    await client.query("UPDATE user_devices SET status='approved',approved_at=NOW(),approved_by=$1,last_seen=NOW() WHERE id=$2",[ADMIN_EMAIL||'admin',d.id]);
+    await client.query('COMMIT');
+    await auditAdmin(req,'device_approve','device',d.id,`user=${d.user_id}; device=${d.device_code}; previous approved device revoked`);
+    await notifyUser(d.user_id,'Device approved',`Your device ${d.device_code} is approved. Sign in again from this browser.`, 'success');
+    res.redirect('/admin?success='+encodeURIComponent('Device approved. Any previous approved device was revoked.'));
+  }catch(e){await client.query('ROLLBACK');res.redirect('/admin?error='+encodeURIComponent(e.message||'Could not approve device'));}finally{client.release();}
+});
+app.post('/admin/devices/:id/revoke',adminMiddleware,async(req,res)=>{
+  try{
+    const q=await pool.query("UPDATE user_devices SET status='revoked' WHERE id=$1 RETURNING user_id,device_code",[Number(req.params.id)]);
+    if(!q.rowCount)return res.redirect('/admin?error='+encodeURIComponent('Device not found'));
+    await auditAdmin(req,'device_revoke','device',req.params.id,`user=${q.rows[0].user_id}; device=${q.rows[0].device_code}`);
+    await notifyUser(q.rows[0].user_id,'Device access revoked',`Device ${q.rows[0].device_code} no longer has access.`, 'warning');
+    res.redirect('/admin?success='+encodeURIComponent('Device access revoked'));
+  }catch(e){res.redirect('/admin?error='+encodeURIComponent('Could not revoke device'));}
+});
 
 app.get('/admin/users/:id/stats', adminMiddleware, async(req,res)=>{
   try{
@@ -2634,6 +2999,10 @@ app.post('/admin/payments/:id/approve', adminMiddleware, async(req,res)=>{
     const q=await client.query("SELECT * FROM payments WHERE id=$1 FOR UPDATE",[Number(req.params.id)]);
     if(!q.rowCount)throw new Error('Payment not found');
     const p=q.rows[0];
+    if(p.device_code){
+      const device=await client.query("SELECT 1 FROM user_devices WHERE user_id=$1 AND device_code=$2 AND status='approved'",[p.user_id,p.device_code]);
+      if(!device.rowCount) throw new Error('Payment device is not currently approved. Approve the submitted device first.');
+    }
     if(p.status!=='approved'){
       await client.query("UPDATE users SET plan_type='premium',premium_until=GREATEST(COALESCE(premium_until,NOW()),NOW()) + ($1 || ' months')::interval WHERE id=$2",[p.plan_months,p.user_id]);
       await client.query("UPDATE payments SET status='approved',admin_note=$1,reviewed_at=NOW() WHERE id=$2",[String(req.body.note||''),p.id]);
@@ -2865,6 +3234,20 @@ app.get('/share.google',async(req,res)=>{
   }
 });
 
+// Public SEO endpoints. Private dashboards, admin pages and API routes are never listed.
+app.get('/robots.txt',(req,res)=>{
+  res.type('text/plain').set('Cache-Control','public, max-age=3600').send(
+    `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /dashboard\nDisallow: /my-links\nDisallow: /api/\nSitemap: ${BASE_URL}/sitemap.xml\n`
+  );
+});
+app.get('/sitemap.xml',(req,res)=>{
+  const pages=['/','/faq','/privacy','/terms'];
+  const lastmod=new Date().toISOString().slice(0,10);
+  const items=pages.map(p=>`<url><loc>${escapeHtml(BASE_URL+p)}</loc><lastmod>${lastmod}</lastmod><changefreq>${p==='/'?'daily':'monthly'}</changefreq><priority>${p==='/'?'1.0':'0.4'}</priority></url>`).join('');
+  res.type('application/xml').set('Cache-Control','public, max-age=3600').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${items}</urlset>`);
+});
+
+
 app.get('/:code',async(req,res)=>{
   try{
     const code=req.params.code;
@@ -2882,6 +3265,10 @@ app.get('/:code',async(req,res)=>{
 });
 
 // ===== 404 =====
+app.use(async(req,res,next)=>{
+  if(req.path==='/og-brand-card.png') return res.status(404).type('text/plain').send('Preview image not found');
+  next();
+});
 app.use(async(req,res)=>{
   let user=null,active=[];try{if(req.session?.user?.id)user=await getUserById(req.session.user.id);active=await getActiveOnlineUsers();}catch(e){}
   res.status(404).render('index',{page:'404',user,onlineUsers:active.length,onlineUserList:active.map(u=>({name:u.displayName||u.username||'User'})),countries,error:'Page not found',success:null,info:null,shortUrl:null,customDomains:CUSTOM_DOMAINS,availableDomains:AVAILABLE_DOMAINS,baseDomain:BASE_HOST,baseUrl:getBaseUrl(req)});
