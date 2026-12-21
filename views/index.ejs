@@ -2269,7 +2269,14 @@
         .google-result-box{display:flex;gap:.6rem;align-items:center;padding:.75rem;border-radius:14px;background:rgba(5,10,28,.55);border:1px solid var(--glass-border)}
         .google-result-box code{flex:1;word-break:break-all;color:#9eeeff}
         .google-domain-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:.8rem}
-        @media(max-width:700px){.google-domain-grid{grid-template-columns:1fr}.google-result-box{align-items:stretch;flex-direction:column}}
+        .google-output-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin:0 0 1rem}
+        .google-output-option{position:relative;display:flex;align-items:center;gap:.7rem;padding:.85rem;border-radius:15px;border:1px solid var(--glass-border);background:rgba(255,255,255,.035);cursor:pointer;transition:border-color .2s,background .2s;min-width:0}
+        .google-output-option:has(input:checked){border-color:rgba(66,133,244,.65);background:rgba(66,133,244,.10);box-shadow:0 0 0 2px rgba(66,133,244,.08)}
+        .google-output-option input{width:18px;height:18px;accent-color:#4285f4;flex:0 0 auto}
+        .google-output-option-copy{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+        .google-output-option-copy strong{font-size:.82rem;color:var(--text)}
+        .google-output-option-copy small{font-size:.64rem;color:var(--text-muted);word-break:break-word}
+        @media(max-width:700px){.google-domain-grid{grid-template-columns:1fr}.google-result-box{align-items:stretch;flex-direction:column}.google-output-options{grid-template-columns:1fr}}
 
 
         /* ===== V7.24 LIVE STAT NUMBER AUTO-FIT ===== */
@@ -4275,17 +4282,31 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             <div class="brand-center">
               <div class="google-tool-icon">G</div>
               <h1>Google Shortlink</h1>
-              <p>Use a real Google-generated <code>share.google</code> / <code>search.app</code> link, then shorten it again on your own domain.</p>
+              <p>Paste any destination URL and choose a Google Share or Search.app short-link format. Existing Google links can still be converted below.</p>
             </div>
 
 
             <div class="glass-card google-style-card" style="margin-bottom:1.3rem;">
-              <div class="google-step"><span>★</span><div><strong>Google Style Shortlink</strong><small>Create a working <code>/share.google?q=...</code> link on your own domain.</small></div></div>
+              <div class="google-step"><span>★</span><div><strong>Google Share / Search.app Shortlink</strong><small>Create one redirect link, then choose which wrapper format to receive.</small></div></div>
 
               <form method="POST" action="/google-shortlink/create-style">
                 <div class="form-group">
                   <label>Destination URL</label>
-                  <input class="form-control" type="url" name="originalUrl" required placeholder="https://example.com/your-long-url">
+                  <input class="form-control" type="text" inputmode="url" name="originalUrl" autocomplete="url" required placeholder="https://example.com/your-long-url">
+                </div>
+
+                <div class="form-group">
+                  <label>Choose Short Link Type</label>
+                  <div class="google-output-options">
+                    <label class="google-output-option">
+                      <input type="radio" name="outputType" value="google_share" <%= googleOutputType!=='search_app'?'checked':'' %>>
+                      <span class="google-output-option-copy"><strong>🌐 Google Share</strong><small>www.google.com/share.google</small></span>
+                    </label>
+                    <label class="google-output-option">
+                      <input type="radio" name="outputType" value="search_app" <%= googleOutputType==='search_app'?'checked':'' %>>
+                      <span class="google-output-option-copy"><strong>🔎 Search.app</strong><small>search.app link format</small></span>
+                    </label>
+                  </div>
                 </div>
 
                 <div class="google-domain-grid">
@@ -4307,7 +4328,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 </div>
 
                 <button class="btn btn-primary google-convert-btn">
-                  <i class="fas fa-link"></i> Create Google Style Shortlink
+                  <i class="fas fa-link"></i> Create Selected Short Link
                 </button>
               </form>
 
@@ -4321,20 +4342,20 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                   <div class="google-style-success-icon"><i class="fas fa-circle-check"></i></div>
                   <div>
                     <div class="google-style-success-title">Link Created Successfully!</div>
-                    <div class="google-style-success-sub">Your Google Style Shortlink is ready to use.</div>
+                    <div class="google-style-success-sub">Your selected <%= googleOutputType==='search_app'?'Search.app':'Google Share' %> link is ready.</div>
                   </div>
                 </div>
 
                 <div class="google-result-box google-style-main-output">
                   <div class="google-style-output-copy">
-                    <span class="google-style-output-label">YOUR SHORT LINK</span>
-                    <code id="googleStyleOutput"><%= googleStyleUrl %></code>
+                    <span class="google-style-output-label">YOUR SELECTED SHORT LINK — <%= googleOutputType==='search_app'?'SEARCH.APP':'GOOGLE SHARE' %></span>
+                    <code id="googleStyleOutput"><%= googleOutputUrl || googleStyleUrl %></code>
                   </div>
                   <div class="google-style-output-actions">
                     <button type="button" class="btn btn-secondary" onclick="copyToClipboard(document.getElementById('googleStyleOutput').textContent)">
                       <i class="fas fa-copy"></i> Copy
                     </button>
-                    <a class="btn btn-primary" href="<%= googleStyleUrl %>" target="_blank" rel="noopener">
+                    <a class="btn btn-primary" href="<%= googleOutputUrl || googleStyleUrl %>" target="_blank" rel="noopener">
                       <i class="fas fa-arrow-up-right-from-square"></i> Open
                     </a>
                   </div>
@@ -4343,19 +4364,24 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 <% if(typeof googleWrapperLinks!=='undefined' && googleWrapperLinks){ %>
                   <div class="google-style-details-grid" style="margin-top:1rem;">
                     <div class="google-style-detail google-style-detail-wide">
-                      <span>Google Share Wrapper Link</span>
-                      <strong style="word-break:break-all;"><%= googleWrapperLinks.googleShareUrl %></strong>
-                      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard('<%= googleWrapperLinks.googleShareUrl %>')"><i class="fas fa-copy"></i> Copy Google Share</button>
+                      <span>Google Share Option</span>
+                      <strong id="googleShareOutput"><%= googleWrapperLinks.googleShareUrl %></strong>
+                      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard(document.getElementById('googleShareOutput').textContent)"><i class="fas fa-copy"></i> Copy Google Share</button>
                     </div>
                     <div class="google-style-detail google-style-detail-wide">
-                      <span>Search.app Wrapper Link</span>
-                      <strong style="word-break:break-all;"><%= googleWrapperLinks.searchAppUrl %></strong>
-                      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard('<%= googleWrapperLinks.searchAppUrl %>')"><i class="fas fa-copy"></i> Copy Search.app</button>
+                      <span>Search.app Option</span>
+                      <strong id="searchAppOutput"><%= googleWrapperLinks.searchAppUrl %></strong>
+                      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard(document.getElementById('searchAppOutput').textContent)"><i class="fas fa-copy"></i> Copy Search.app</button>
+                    </div>
+                    <div class="google-style-detail google-style-detail-wide">
+                      <span>Your Website Redirect Bridge</span>
+                      <strong id="googleBridgeOutput"><%= googleStyleUrl %></strong>
+                      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard(document.getElementById('googleBridgeOutput').textContent)"><i class="fas fa-copy"></i> Copy Direct Link</button>
                     </div>
                   </div>
                   <div class="google-api-note">
                     <i class="fas fa-circle-info"></i>
-                    <span>These are wrapper-format links generated from your real short link. The canonical link on your own domain is the direct redirect link above; Google/Search.app wrapper behavior depends on those external services.</span>
+                    <span>The selected format is shown above. Both options use the same short link saved on your domain; opening the wrapper depends on Google/Search.app handling that URL. Your own-domain redirect bridge is provided as a direct fallback.</span>
                   </div>
                 <% } %>
 
