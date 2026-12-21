@@ -408,6 +408,7 @@ async function initDatabase() {
     ALTER TABLE links ADD COLUMN IF NOT EXISTS password_hash TEXT;
     ALTER TABLE links ADD COLUMN IF NOT EXISTS password_enabled BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE links ADD COLUMN IF NOT EXISTS link_type TEXT NOT NULL DEFAULT 'standard';
+    ALTER TABLE links ADD COLUMN IF NOT EXISTS google_output_type TEXT NOT NULL DEFAULT 'google_share';
     ALTER TABLE links ADD COLUMN IF NOT EXISTS auto_update_url TEXT;
     ALTER TABLE links ADD COLUMN IF NOT EXISTS auto_update_threshold INTEGER;
     ALTER TABLE links ADD COLUMN IF NOT EXISTS auto_update_enabled BOOLEAN NOT NULL DEFAULT FALSE;
@@ -701,6 +702,7 @@ function mapLink(r) {
     title: r.title || '', clicks: Number(r.clicks || 0), isActive: !!r.is_active,
     isExpired: !!r.is_expired, expiresAt: toIso(r.expires_at), createdAt: toIso(r.created_at), updatedAt: toIso(r.updated_at),
     passwordEnabled: !!r.password_enabled, linkType: r.link_type || 'standard',
+    googleOutputType: normalizeGoogleOutputType(r.google_output_type || 'google_share'),
     autoUpdateUrl: r.auto_update_url || '', autoUpdateThreshold: Number(r.auto_update_threshold || 0),
     autoUpdateEnabled: !!r.auto_update_enabled, autoUpdateStartClicks: Number(r.auto_update_start_clicks || 0),
     autoUpdateSwitchedAt: toIso(r.auto_update_switched_at)
@@ -990,6 +992,22 @@ function getGoogleWrapperOutput(wrapperLinks, outputType){
   return normalizeGoogleOutputType(outputType)==='search_app'
     ? wrapperLinks.searchAppUrl
     : wrapperLinks.googleShareUrl;
+}
+
+// Attach every share format to saved Google-style links. The bridge remains the
+// canonical redirect target; the selected wrapper is what users see first.
+function attachLinkUrls(link){
+  const directUrl=link.linkType==='google_style'?buildGoogleStyleShortUrl(link):buildShortUrl(link);
+  if(link.linkType!=='google_style') return {...link,shortUrl:directUrl,displayUrl:directUrl};
+  const wrappers=buildGoogleWrapperLinks(directUrl,link.shortCode);
+  return {
+    ...link,
+    shortUrl:directUrl,
+    directUrl,
+    googleShareUrl:wrappers.googleShareUrl,
+    searchAppUrl:wrappers.searchAppUrl,
+    displayUrl:getGoogleWrapperOutput(wrappers,link.googleOutputType)
+  };
 }
 
 function escapeHtml(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
@@ -1382,7 +1400,7 @@ app.get('/dashboard',authMiddleware,async(req,res)=>{
   try {
     const freshUser=await getUserById(req.user.id);
     const linkR=await pool.query('SELECT * FROM links WHERE user_id=$1 ORDER BY created_at DESC',[req.user.id]);
-    const links=linkR.rows.map(mapLink).map(l=>({...l,shortUrl:l.linkType==='google_style'?buildGoogleStyleShortUrl(l):buildShortUrl(l)}));
+    const links=linkR.rows.map(mapLink).map(attachLinkUrls);
     const linkUsage=freshUser.isPremium ? links.length : Number(freshUser.lifetimeLinksCreated || 0);
     const linksRemaining=freshUser.isPremium?null:Math.max(0,FREE_LINK_LIMIT-linkUsage);
     const clickR=await pool.query('SELECT * FROM clicks WHERE user_id=$1 ORDER BY created_at DESC',[req.user.id]);
@@ -1441,7 +1459,7 @@ app.get('/my-links',authMiddleware,async(req,res)=>{
   try{
     const freshUser=await getUserById(req.user.id);
     const r=await pool.query('SELECT * FROM links WHERE user_id=$1 ORDER BY created_at DESC',[req.user.id]);
-    const links=r.rows.map(mapLink).map(l=>({...l,shortUrl:l.linkType==='google_style'?buildGoogleStyleShortUrl(l):buildShortUrl(l)}));
+    const links=r.rows.map(mapLink).map(attachLinkUrls);
     const active=await getActiveOnlineUsers();
     const domainChoices=await getDomainChoices();
     const enabledDomains=domainChoices.filter(d=>d.selectable).map(d=>d.domain);
@@ -1457,7 +1475,7 @@ app.get('/links/:id/stats',authMiddleware,async(req,res)=>{
     const linkR=await pool.query('SELECT * FROM links WHERE id=$1 AND user_id=$2 LIMIT 1',[req.params.id,req.user.id]);
     if(!linkR.rowCount) return res.redirect('/my-links?error='+encodeURIComponent('Link not found.'));
     const link=mapLink(linkR.rows[0]);
-    link.shortUrl=link.linkType==='google_style'?buildGoogleStyleShortUrl(link):buildShortUrl(link);
+    Object.assign(link,attachLinkUrls(link));
     const clickR=await pool.query('SELECT * FROM clicks WHERE link_id=$1 ORDER BY created_at DESC',[link.id]);
     const clicks=clickR.rows.map(mapClick);
     const realClicks=clicks.filter(c=>!c.isBot);
@@ -1492,7 +1510,7 @@ async function getGoogleStyleAnalytics(userId){
                 ORDER BY c.created_at DESC LIMIT 5000`,[userId])
   ]);
 
-  const googleStyleLinks=linksR.rows.map(mapLink).map(l=>({...l,shortUrl:buildGoogleStyleShortUrl(l)}));
+  const googleStyleLinks=linksR.rows.map(mapLink).map(attachLinkUrls);
   const clicks=clicksR.rows.map(mapClick);
   const realClicks=clicks.filter(c=>!c.isBot);
   const botClicks=clicks.filter(c=>c.isBot);
@@ -1567,10 +1585,10 @@ app.get('/canva-shortlink',authMiddleware,async(req,res)=>{try{if((await isToolM
 app.post('/canva-shortlink/create',authMiddleware,async(req,res)=>{try{if((await isToolMaintenanceOn('canva')) && !(await getAdminState(req)))return res.status(503).send(toolMaintenanceHtml('canva'));const url=String(req.body.originalUrl||'').trim();if(!isCanvaUrl(url))return res.redirect('/canva-shortlink?error='+encodeURIComponent('Enter a valid Canva share/design URL.'));const link=await createToolLink(req.user.id,url,String(req.body.domain||BASE_HOST),String(req.body.customSlug||''),'canva');const out=buildShortUrl(link);res.redirect('/canva-shortlink?success='+encodeURIComponent('Canva link shortened.')+'&shortUrl='+encodeURIComponent(out)+'&canvaOriginal='+encodeURIComponent(url)+'&createdLinkId='+encodeURIComponent(link.id));}catch(e){res.redirect('/canva-shortlink?error='+encodeURIComponent(e.message));}});
 
 // ===== GOOGLE SHORTLINK TOOL =====
-// Google officially generates share.google/search.app short IDs inside the Google app.
-// There is no documented server API in this project for minting those Google-owned IDs.
-// This tool converts an existing Google short link into the wrapper format shown in the UI,
-// then lets the user shorten that converted URL on this shortener's own domains.
+// Google-style short links in this tool are wrappers around this app's saved redirect bridge.
+// Google-owned share.google/search.app tokens are generated by Google inside its own apps;
+// this server does not claim to mint those tokens through an undocumented API.
+// Both create forms save a PostgreSQL redirect record and offer Google Share or Search.app wrappers.
 app.get('/google-shortlink',authMiddleware,async(req,res)=>{
   try{
     const freshUser=await getUserById(req.user.id),active=await getActiveOnlineUsers();
@@ -1579,13 +1597,17 @@ app.get('/google-shortlink',authMiddleware,async(req,res)=>{
     const domainChoices=getDomainChoicesForUser(freshUser,allChoices);
     const availableDomains=domainChoices.filter(d=>d.selectable).map(d=>d.domain);
     const {googleStyleLinks,googleAnalytics}=await getGoogleStyleAnalytics(req.user.id);
-    const googleStyleUrl=String(req.query.googleStyleUrl||'');
-    const googleOutputType=normalizeGoogleOutputType(req.query.googleOutputType);
-    const googleWrapperLinks=googleStyleUrl?buildGoogleWrapperLinks(googleStyleUrl,req.query.googleStyleCode):null;
+    const requestedLinkId=Number(req.query.createdLinkId||0);
+    const resultLink=(requestedLinkId>0?googleStyleLinks.find(l=>l.id===requestedLinkId):null)||googleStyleLinks[0]||null;
+    const googleStyleUrl=String(req.query.googleStyleUrl||'') || (resultLink?resultLink.directUrl:'');
+    const googleOutputType=normalizeGoogleOutputType(req.query.googleOutputType || (resultLink&&resultLink.googleOutputType));
+    const googleWrapperLinks=googleStyleUrl?buildGoogleWrapperLinks(googleStyleUrl,req.query.googleStyleCode||(resultLink&&resultLink.shortCode)):null;
     const googleOutputUrl=getGoogleWrapperOutput(googleWrapperLinks,googleOutputType);
     res.render('index',{page:'google-shortlink',user:freshUser,onlineUsers:active.length,onlineUserList:active.map(u=>({name:u.displayName||u.username||'User'})),
       countries,error:req.query.error||null,success:req.query.success||null,info:null,shortUrl:null,customDomains:availableDomains.filter(d=>d!==normalizeHost(BASE_HOST)),
-      availableDomains,domainChoices,baseDomain:BASE_HOST,baseUrl:BASE_URL,googleInput:'',googleConvertedUrl:'',googleShortUrl:'',googleStyleUrl,googleOutputUrl,googleStyleOriginal:req.query.googleStyleOriginal||'',googleStyleDomain:req.query.googleStyleDomain||'',googleStyleCode:req.query.googleStyleCode||'',createdLinkId:req.query.createdLinkId||null,
+      availableDomains,domainChoices,baseDomain:BASE_HOST,baseUrl:BASE_URL,googleInput:'',googleConvertedUrl:'',googleShortUrl:'',googleStyleUrl,googleOutputUrl,
+      googleStyleOriginal:req.query.googleStyleOriginal||(resultLink&&resultLink.originalUrl)||'',googleStyleDomain:req.query.googleStyleDomain||(resultLink&&resultLink.selectedDomain)||'',
+      googleStyleCode:req.query.googleStyleCode||(resultLink&&resultLink.shortCode)||'',createdLinkId:req.query.createdLinkId||(resultLink&&resultLink.id)||null,
       googleOutputType,googleWrapperLinks,googleStyleLinks,googleAnalytics});
   }catch(err){console.error('Google shortlink page error:',err);res.redirect('/dashboard?error='+encodeURIComponent('Could not open Google Shortlink tool'));}
 });
@@ -1673,13 +1695,13 @@ app.post('/google-shortlink/create-style',authMiddleware,async(req,res)=>{
     }
 
     const q=await client.query(
-      `INSERT INTO links(user_id,selected_domain,original_url,short_code,custom_slug,link_type)
-       VALUES($1,$2,$3,$4,$5,'google_style') RETURNING *`,
-      [freshUser.id,requestedDomain,originalUrl,shortCode,customSlug||null]
+      `INSERT INTO links(user_id,selected_domain,original_url,short_code,custom_slug,link_type,google_output_type)
+       VALUES($1,$2,$3,$4,$5,'google_style',$6) RETURNING *`,
+      [freshUser.id,requestedDomain,originalUrl,shortCode,customSlug||null,googleOutputType]
     );
 
     await client.query(
-      'UPDATE users SET total_links=total_links+1 WHERE id=$1',
+      'UPDATE users SET total_links=total_links+1,lifetime_links_created=lifetime_links_created+1 WHERE id=$1',
       [freshUser.id]
     );
 
@@ -1699,11 +1721,6 @@ app.post('/google-shortlink/create-style',authMiddleware,async(req,res)=>{
 
     return res.redirect(
       '/google-shortlink?success='+encodeURIComponent('Short link created successfully!')+
-      '&googleStyleUrl='+encodeURIComponent(googleStyleUrl)+
-      '&googleStyleOriginal='+encodeURIComponent(originalUrl)+
-      '&googleStyleDomain='+encodeURIComponent(requestedDomain)+
-      '&googleStyleCode='+encodeURIComponent(shortCode)+
-      '&googleOutputType='+encodeURIComponent(googleOutputType)+
       '&createdLinkId='+encodeURIComponent(link.id)
     );
   }catch(err){
@@ -1720,7 +1737,7 @@ app.get('/shorten-page',authMiddleware,async(req,res)=>{
   try {
     const freshUser=await getUserById(req.user.id);
     const r=await pool.query('SELECT * FROM links WHERE user_id=$1 ORDER BY created_at DESC LIMIT 12',[req.user.id]);
-    const links=r.rows.map(mapLink).map(l=>({...l,shortUrl:l.linkType==='google_style'?buildGoogleStyleShortUrl(l):buildShortUrl(l)})); const active=await getActiveOnlineUsers();
+    const links=r.rows.map(mapLink).map(attachLinkUrls); const active=await getActiveOnlineUsers();
     const allDomainChoices=await getDomainChoices();
     const domainChoices=getDomainChoicesForUser(freshUser,allDomainChoices);
     const enabledDomains=domainChoices.filter(d=>d.selectable).map(d=>d.domain), enabledCustom=enabledDomains.filter(d=>d!==normalizeHost(BASE_HOST));
@@ -1875,21 +1892,24 @@ app.get('/qr/:code',async(req,res)=>{
 app.post('/links/:id/update',authMiddleware,async(req,res)=>{
   try{
     const id=Number(req.params.id);
-    const newUrl=String(req.body.originalUrl||req.body.newUrl||'').trim();
+    let newUrl=String(req.body.originalUrl||req.body.newUrl||'').trim();
+    if(newUrl && !/^https?:\/\//i.test(newUrl)) newUrl='https://'+newUrl;
     if(!Number.isFinite(id)||id<=0)return res.redirect('/my-links?error='+encodeURIComponent('Invalid link ID'));
     if(!newUrl)return res.redirect('/my-links?error='+encodeURIComponent('Please enter a destination URL'));
 
     const unsafe=validateDestinationUrl(newUrl);
     if(unsafe)return res.redirect('/my-links?error='+encodeURIComponent(unsafe));
-
+    const outputType=normalizeGoogleOutputType(req.body.outputType);
     const q=await pool.query(
-      'UPDATE links SET original_url=$1,updated_at=NOW() WHERE id=$2 AND user_id=$3 RETURNING id',
-      [newUrl,id,req.user.id]
+      `UPDATE links SET original_url=$1,
+       google_output_type=CASE WHEN link_type='google_style' THEN $2 ELSE google_output_type END,
+       updated_at=NOW() WHERE id=$3 AND user_id=$4 RETURNING id`,
+      [newUrl,outputType,id,req.user.id]
     );
     if(!q.rowCount)return res.redirect('/my-links?error='+encodeURIComponent('Link not found or you do not own this link'));
 
-    await notifyUser(req.user.id,'Short link updated','Your destination URL was updated successfully.','success');
-    res.redirect('/my-links?success='+encodeURIComponent('Link updated successfully!'));
+    await notifyUser(req.user.id,'Short link updated','Your destination URL and available wrapper preference were updated successfully.','success');
+    res.redirect('/my-links?success='+encodeURIComponent('Link updated successfully!')+'#link-'+id);
   }catch(e){
     console.error('User link update error:',e);
     res.redirect('/my-links?error='+encodeURIComponent('Failed to update link'));
