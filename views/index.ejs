@@ -3171,6 +3171,64 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
   .v746-guide-step{padding:.7rem}
 }
 
+
+
+/* ===== V7.50 PREMIUM SHORTENER MOTION + 4K RESPONSIVE PRESENTATION ===== */
+:root{--motion-fast:180ms;--motion-normal:320ms;--motion-slow:560ms}
+.google-shortlink-page{width:100%;max-width:clamp(1000px,74vw,1480px);margin-inline:auto}
+.google-shortlink-page .google-style-card,
+.google-shortlink-page .google-convert-card,
+.google-shortlink-page .google-output-card{transition:transform var(--motion-normal) cubic-bezier(.2,.7,.2,1),border-color var(--motion-normal),box-shadow var(--motion-normal)}
+.google-shortlink-page .google-style-card:hover,
+.google-shortlink-page .google-convert-card:hover{border-color:rgba(126,163,255,.32);box-shadow:0 24px 70px rgba(0,0,0,.18)}
+.google-shortlink-page .google-output-option{transition:transform var(--motion-fast),border-color var(--motion-fast),background var(--motion-fast),box-shadow var(--motion-fast)}
+.google-shortlink-page .google-output-option:hover{transform:translateY(-2px)}
+.google-shortlink-page .google-convert-btn{position:relative;overflow:hidden;isolation:isolate;transition:transform var(--motion-fast),filter var(--motion-fast),box-shadow var(--motion-fast)}
+.google-shortlink-page .google-convert-btn::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.22) 48%,transparent 74%);transform:translateX(-120%);transition:transform 680ms ease}
+.google-shortlink-page .google-convert-btn:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(103,92,255,.28)}
+.google-shortlink-page .google-convert-btn:hover::before{transform:translateX(120%)}
+.google-style-success{animation:v750SuccessIn .62s cubic-bezier(.16,1,.3,1) both}
+.google-style-main-output{animation:v750RiseIn .72s .08s cubic-bezier(.16,1,.3,1) both}
+.google-style-details-grid .google-style-detail{animation:v750RiseIn .58s cubic-bezier(.16,1,.3,1) both}
+.google-style-details-grid .google-style-detail:nth-child(2){animation-delay:.07s}
+.google-style-details-grid .google-style-detail:nth-child(3){animation-delay:.14s}
+.google-link-variant-list>div{transition:transform var(--motion-fast),border-color var(--motion-fast),background var(--motion-fast)}
+.google-link-variant-list>div:hover{transform:translateY(-2px);border-color:rgba(126,223,255,.28);background:rgba(255,255,255,.045)}
+.copy-feedback-success{position:relative!important;animation:v750CopyPop .38s cubic-bezier(.16,1,.3,1)!important;border-color:rgba(51,230,161,.72)!important;box-shadow:0 0 0 3px rgba(51,230,161,.10),0 8px 28px rgba(51,230,161,.12)!important}
+.copy-feedback-success::after{content:"✓";display:inline-grid;place-items:center;margin-left:.38rem;width:1.2em;height:1.2em;border-radius:50%;background:rgba(51,230,161,.18);color:#73f2b4;font-weight:1000;animation:v750CheckIn .28s ease both}
+.toast{will-change:transform,opacity}
+.toast.success{box-shadow:0 12px 36px rgba(51,230,161,.10),var(--shadow)}
+.google-shortlink-page .google-result-box code,
+.google-shortlink-page .google-style-detail strong{overflow-wrap:anywhere}
+@keyframes v750SuccessIn{0%{opacity:0;transform:translateY(14px) scale(.985);filter:blur(5px)}70%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes v750RiseIn{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+@keyframes v750CopyPop{0%{transform:scale(.96)}58%{transform:scale(1.035)}100%{transform:scale(1)}}
+@keyframes v750CheckIn{from{opacity:0;transform:scale(.4) rotate(-35deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+@media(min-width:2560px){
+  .google-shortlink-page{max-width:min(1900px,calc(100vw - 420px))}
+  .google-shortlink-page .google-style-card,.google-shortlink-page .google-convert-card{padding:clamp(1.4rem,1.15vw,2.2rem)!important}
+  .google-shortlink-page .google-tool-icon{width:76px;height:76px;font-size:2.4rem}
+  .google-shortlink-page .google-step strong{font-size:clamp(1rem,.72vw,1.35rem)}
+  .google-shortlink-page .form-control{min-height:58px;font-size:1rem}
+  .google-shortlink-page .google-convert-btn{min-height:60px;font-size:1rem}
+  .google-shortlink-page .google-output-option{min-height:86px;padding:1.05rem}
+  .google-shortlink-page .google-style-main-output code{font-size:clamp(.9rem,.62vw,1.12rem)}
+}
+@media(min-width:3400px){
+  .google-shortlink-page{max-width:min(2380px,calc(100vw - 560px))}
+  .google-shortlink-page .google-style-card,.google-shortlink-page .google-convert-card{padding:2.35rem!important}
+  .google-shortlink-page .form-control{min-height:66px;font-size:1.06rem}
+  .google-shortlink-page .google-convert-btn{min-height:68px;font-size:1.08rem}
+}
+@media(max-width:700px){
+  .google-shortlink-page{max-width:100%;padding-inline:0}
+  .google-style-main-output{gap:.55rem!important}
+  .google-style-output-copy{min-width:0!important;width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
 </style>
 </head>
 <body>
@@ -3975,7 +4033,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 <% } else { %>
                     <div class="glass-card" style="text-align: center; padding: 3.5rem;">
                         <p style="color: var(--text-muted); font-size: 1.2rem;">You haven't created any links yet</p>
-                        <p style="color: var(--text-muted); margin-top: 0.5rem;">Open Short Link from the top menu to create your first short link!</p>
+                        
                     </div>
                 <% } %>
             </div>
@@ -3990,7 +4048,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                             <div>
                                 <div class="create-modal-badge"><i class="fas fa-wand-magic-sparkles"></i> SMART SHORTENER</div>
                                 <h2>Create a Short Link</h2>
-                                <p>Paste your long URL, pick a branded domain and publish instantly.</p>
+                                
                             </div>
                             <button class="modal-close" type="button" onclick="closeCreateLinkModal()" aria-label="Close">×</button>
                         </div>
@@ -4038,7 +4096,6 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                             <% } %>
 
                             <div class="create-modal-bottom">
-                                <div class="create-speed-note"><i class="fas fa-bolt"></i><span><strong>Fast 302 Redirect</strong><small>Analytics + bot detection included</small></span></div>
                                 <button type="submit" class="btn btn-primary create-modal-submit"><i class="fas fa-rocket"></i> Shorten Now</button>
                             </div>
                         </form>
@@ -4239,14 +4296,14 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
 
 
 <!-- ===== X SHORTLINK PAGE ===== -->
-<% if(page==='x-shortlink'){ %><div class="fade-in google-shortlink-page"><div class="brand-center"><div class="google-tool-icon" style="background:#111;">𝕏</div><h1>X Shortlink</h1><p>Publish the URL with the Admin-connected official X account and receive the real Post URL.</p></div><div class="glass-card google-style-card"><% if(!xConfigured){ %><div class="google-api-note"><i class="fas fa-triangle-exclamation"></i><span>X API is not configured. Ask Admin to connect the official API.</span></div><% } else if(!xConnected){ %><div class="google-api-note"><i class="fas fa-link"></i><span>X API is ready, but no X account is connected yet.</span></div><% } else { %><div class="google-step"><span>𝕏</span><div><strong>Connected Account</strong><small>@<%= xUsername %></small></div></div><form method="POST" action="/x-shortlink/post"><div class="form-group"><label>Destination URL</label><input class="form-control" type="url" name="originalUrl" required value="<%= xOriginal||'' %>" placeholder="https://example.com"></div><div class="form-group"><label>Optional Post Text</label><textarea class="form-control" rows="3" name="postText" maxlength="220"></textarea></div><button class="btn btn-primary google-convert-btn"><i class="fa-brands fa-x-twitter"></i> Publish & Generate X URL</button></form><% if(xOutput){ %><div class="google-output-box" style="margin-top:1rem;"><div class="output-label">X Post URL</div><div class="output-url"><code id="xOutput"><%= xOutput %></code><button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(document.getElementById('xOutput').innerText);showToast('Copied','success')"><i class="fas fa-copy"></i></button></div></div><% } %><% } %></div></div><% } %>
+<% if(page==='x-shortlink'){ %><div class="fade-in google-shortlink-page"><div class="brand-center"><div class="google-tool-icon" style="background:#111;">𝕏</div><h1>X Shortlink</h1></div><div class="glass-card google-style-card"><% if(!xConfigured){ %><div class="google-api-note"><i class="fas fa-triangle-exclamation"></i><span>X API: Not Configured</span></div><% } else if(!xConnected){ %><div class="google-api-note"><i class="fas fa-link"></i><span>X Account: Not Connected</span></div><% } else { %><div class="google-step"><span>𝕏</span><div><strong>Connected Account</strong><small>@<%= xUsername %></small></div></div><form method="POST" action="/x-shortlink/post"><div class="form-group"><label>Destination URL</label><input class="form-control" type="url" name="originalUrl" required value="<%= xOriginal||'' %>" placeholder="https://example.com"></div><div class="form-group"><label>Optional Post Text</label><textarea class="form-control" rows="3" name="postText" maxlength="220"></textarea></div><button class="btn btn-primary google-convert-btn"><i class="fa-brands fa-x-twitter"></i> Publish & Generate X URL</button></form><% if(xOutput){ %><div class="google-output-box" style="margin-top:1rem;"><div class="output-label">X Post URL</div><div class="output-url"><code id="xOutput"><%= xOutput %></code><button class="copy-btn" type="button" onclick="copyToClipboard(document.getElementById('xOutput').innerText)"><i class="fas fa-copy"></i></button></div></div><% } %><% } %></div></div><% } %>
 <!-- ===== CANVA SHORTLINK PAGE ===== -->
 <% if(page==='canva-shortlink'){ %>
 <div class="fade-in google-shortlink-page">
   <div class="brand-center">
     <div class="google-tool-icon" style="background:linear-gradient(135deg,#7c3aed,#ec4899,#f59e0b);"><i class="fas fa-palette"></i></div>
     <h1 data-i18n-key="canvaTitle">Canva Shortlink</h1>
-    <p data-i18n-key="canvaSubtitle">Shorten Canva share/design URLs using your own premium domains.</p>
+    
   </div>
 
   <div class="glass-card google-style-card">
@@ -4283,7 +4340,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
         <div class="output-label" data-i18n-key="shortLink">Short Link</div>
         <div class="output-url">
           <code id="canvaOut"><%= shortUrl %></code>
-          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(document.getElementById('canvaOut').innerText);showToast('Copied','success')"><i class="fas fa-copy"></i></button>
+          <button class="copy-btn" type="button" onclick="copyToClipboard(document.getElementById('canvaOut').innerText)"><i class="fas fa-copy"></i></button>
         </div>
       </div>
 
@@ -4300,22 +4357,8 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
       <% } %>
     <% } %>
 
-    <div class="google-api-note">
-      <i class="fas fa-circle-info"></i>
-      <span data-i18n-key="canvaNote">This creates your own-domain short link for Canva URLs. It is not a Canva-owned generated URL.</span>
-    </div>
   </div>
 
-  <div class="glass-card v746-canva-guide">
-    <h2>📘 <span data-i18n-key="guideTitle">How to create a Canva Shortlink</span></h2>
-    <p class="v746-guide-intro" data-i18n-key="guideIntro">Follow these steps to copy a Canva share link and shorten it here.</p>
-
-    <div class="v746-guide-step"><b>1</b><div><strong data-i18n-key="g1t">Open your design in Canva</strong><p data-i18n-key="g1d">Open the design, presentation, poster, video, or other Canva content you want to share.</p></div></div>
-    <div class="v746-guide-step"><b>2</b><div><strong data-i18n-key="g2t">Use the Share button</strong><p data-i18n-key="g2d">Choose the sharing permission that is appropriate for the people who will receive the link.</p></div></div>
-    <div class="v746-guide-step"><b>3</b><div><strong data-i18n-key="g3t">Copy the Canva share link</strong><p data-i18n-key="g3d">Copy the Canva share/design URL from Canva.</p></div></div>
-    <div class="v746-guide-step"><b>4</b><div><strong data-i18n-key="g4t">Paste the link above</strong><p data-i18n-key="g4d">Paste it into Canva URL, select your short domain, and optionally enter a custom code.</p></div></div>
-    <div class="v746-guide-step"><b>5</b><div><strong data-i18n-key="g5t">Create and copy</strong><p data-i18n-key="g5d">Create the short link and copy it. You can also configure Automatic Link Update immediately.</p></div></div>
-  </div>
 </div>
 <% } %>
 
@@ -4325,12 +4368,12 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             <div class="brand-center">
               <div class="google-tool-icon">G</div>
               <h1>Google Shortlink</h1>
-              <p>Create Google Share or Search.app links from any URL. Every generated link is saved and stays available in My Short Links and Dashboard.</p>
+              
             </div>
 
 
             <div class="glass-card google-style-card" style="margin-bottom:1.3rem;">
-              <div class="google-step"><span>★</span><div><strong>Google Share / Search.app Shortlink</strong><small>Create one redirect link, then choose which wrapper format to receive.</small></div></div>
+              <div class="google-step"><span>★</span><div><strong>Google Share / Search.app</strong></div></div>
 
               <form method="POST" action="/google-shortlink/create-style">
                 <div class="form-group">
@@ -4343,11 +4386,11 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                   <div class="google-output-options">
                     <label class="google-output-option">
                       <input type="radio" name="outputType" value="google_share" <%= googleOutputType!=='search_app'?'checked':'' %>>
-                      <span class="google-output-option-copy"><strong>🌐 Google Share</strong><small>www.google.com/share.google</small></span>
+                      <span class="google-output-option-copy"><strong>🌐 Google Share</strong></span>
                     </label>
                     <label class="google-output-option">
                       <input type="radio" name="outputType" value="search_app" <%= googleOutputType==='search_app'?'checked':'' %>>
-                      <span class="google-output-option-copy"><strong>🔎 Search.app</strong><small>search.app link format</small></span>
+                      <span class="google-output-option-copy"><strong>🔎 Search.app</strong></span>
                     </label>
                   </div>
                 </div>
@@ -4375,17 +4418,14 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 </button>
               </form>
 
-              <div class="google-api-note">
-                <i class="fas fa-circle-info"></i>
-                <span>This creates a real redirect on <strong>your own domain</strong>, for example <code>https://yourdomain.com/share.google?q=ABC123</code>. It does <strong>not</strong> create a Google-owned <code>google.com</code> token.</span>
-              </div>
+              
 
               <% if (typeof googleStyleUrl!=='undefined' && googleStyleUrl) { %>
                 <div class="google-style-success">
                   <div class="google-style-success-icon"><i class="fas fa-circle-check"></i></div>
                   <div>
                     <div class="google-style-success-title">Link Created Successfully!</div>
-                    <div class="google-style-success-sub">Your selected <%= googleOutputType==='search_app'?'Search.app':'Google Share' %> link is ready.</div>
+                    
                   </div>
                 </div>
 
@@ -4417,10 +4457,6 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                       <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.6rem;" onclick="copyToClipboard(document.getElementById('searchAppOutput').textContent)"><i class="fas fa-copy"></i> Copy Search.app</button>
                     </div>
                   </div>
-                  <div class="google-api-note">
-                    <i class="fas fa-circle-info"></i>
-                    <span>The selected Google Share or Search.app format is shown above. Both wrapper links are saved against the same redirect record, so you can always find all formats later in My Short Links and Dashboard.</span>
-                  </div>
                 <% } %>
 
                 <div class="google-style-details-grid">
@@ -4438,10 +4474,6 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                   </div>
                 </div>
 
-                <div class="google-style-success-note">
-                  <i class="fas fa-bolt"></i>
-                  <span>Ready for direct 302 redirect. Copy the short link above and use it anywhere.</span>
-                </div>
                 <% if(typeof createdLinkId!=='undefined' && createdLinkId){ %>
                 <details class="auto-update-box v746-created-auto">
                   <summary>⚡ <span data-i18n-key="automaticUpdate">Automatic Link Update</span></summary>
@@ -4457,7 +4489,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             </div>
 
             <div class="glass-card google-convert-card">
-              <div class="google-step"><span>2</span><div><strong>Create Google Share / Search.app Link (No Domain Picker)</strong><small>Paste any destination URL. Choose Google Share or Search.app; the result is saved automatically.</small></div></div>
+              <div class="google-step"><span>2</span><div><strong>Google Share / Search.app</strong></div></div>
               <form method="POST" action="/google-shortlink/create-style">
                 <input type="hidden" name="domain" value="<%= baseDomain %>">
                 <div class="form-group">
@@ -4467,16 +4499,12 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 <div class="form-group">
                   <label>Choose Short Link Type</label>
                   <div class="google-output-options">
-                    <label class="google-output-option"><input type="radio" name="outputType" value="google_share" checked><span class="google-output-option-copy"><strong>🌐 Google Share</strong><small>Google Share wrapper format</small></span></label>
-                    <label class="google-output-option"><input type="radio" name="outputType" value="search_app"><span class="google-output-option-copy"><strong>🔎 Search.app</strong><small>Search.app wrapper format</small></span></label>
+                    <label class="google-output-option"><input type="radio" name="outputType" value="google_share" checked><span class="google-output-option-copy"><strong>🌐 Google Share</strong></span></label>
+                    <label class="google-output-option"><input type="radio" name="outputType" value="search_app"><span class="google-output-option-copy"><strong>🔎 Search.app</strong></span></label>
                   </div>
                 </div>
                 <button class="btn btn-primary google-convert-btn"><i class="fas fa-wand-magic-sparkles"></i> Create Selected Google / Search.app Link</button>
               </form>
-              <div class="google-api-note">
-                <i class="fas fa-circle-info"></i>
-                <span>Only the selected Google or Search.app wrapper is shown as the main result here. Your website's redirect record is stored securely in PostgreSQL; the Direct Link and both wrapper formats remain available from My Short Links and Dashboard.</span>
-              </div>
             </div>
           </div>
         <% } %>
@@ -4487,7 +4515,7 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 <div style="text-align:center;margin-bottom:2rem;">
                     <div style="font-size:3rem;">⚡</div>
                     <h2 style="font-size:2rem;font-weight:800;">Create a Short Link</h2>
-                    <p style="color:var(--text-muted);">Paste a URL, choose a domain, and get a fast branded short link.</p>
+                    
                     <% if (user && !user.isPremium) { %>
                         <div class="free-policy-note"><i class="fas fa-circle-info"></i><span>Free Plan: lifetime <strong><%= typeof freeLinkLimit !== 'undefined' ? freeLinkLimit : 10 %></strong> links. Delete করলে quota ফেরত আসবে না. Free domains: <strong>.world</strong> + <strong>.shop</strong>.</span></div>
                     <% } %>
@@ -4527,15 +4555,12 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             <div class="premium-domain-menu-head">
                 <div>
                     <strong>Available Short Domains</strong>
-                    <span>Choose the domain you want to use</span>
+                    
                 </div>
                 <span class="premium-domain-count" id="premiumDomainCount">0</span>
             </div>
             <div class="premium-domain-options" id="premiumDomainOptions"></div>
-            <div class="premium-domain-menu-foot">
-                <i class="fas fa-bolt"></i>
-                <span>Active domains are ready for fast branded redirects.</span>
-            </div>
+            
         </div>
     </div>
 </div>
@@ -4652,7 +4677,6 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
     <div class="google-saved-head">
       <div>
         <h2>🔗 Your Saved Google Style Links</h2>
-        <p>Only Google Style links created by this user are saved here permanently in PostgreSQL.</p>
       </div>
       <span><%= (typeof googleStyleLinks!=='undefined' ? googleStyleLinks.length : 0) %> saved</span>
     </div>
@@ -5848,6 +5872,17 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 });
             });
             
+            document.querySelectorAll('form[action="/google-shortlink/create-style"], form[action="/canva-shortlink/create"], form[action="/x-shortlink/post"]').forEach(function(createForm){
+                createForm.addEventListener('submit', function(){
+                    var submitButton = createForm.querySelector('button[type="submit"],button:not([type])');
+                    if (!submitButton || submitButton.disabled) return;
+                    submitButton.dataset.originalHtml = submitButton.innerHTML;
+                    submitButton.classList.add('is-processing');
+                    submitButton.disabled = true;
+                    submitButton.innerHTML = '<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Creating…';
+                });
+            });
+
             var form = document.getElementById('shortenForm');
             var btn = document.getElementById('shortenBtn');
             if (form && btn) {
@@ -6270,29 +6305,46 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
             }, duration);
         }
 
-        // ===== COPY =====
+        // ===== COPY WITH PREMIUM FEEDBACK =====
+        function flashCopyButton(button) {
+            if (!button || !button.classList || button.tagName !== 'BUTTON') return;
+            button.classList.remove('copy-feedback-success');
+            void button.offsetWidth;
+            button.classList.add('copy-feedback-success');
+            button.setAttribute('aria-label', 'Copied');
+            window.setTimeout(function(){
+                button.classList.remove('copy-feedback-success');
+                button.removeAttribute('aria-label');
+            }, 1350);
+        }
+
         function copyToClipboard(text) {
-            var cleanText = String(text).trim();
-            if (!cleanText || cleanText === '') {
+            var cleanText = String(text || '').trim();
+            var copyButton = document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
+            if (!cleanText) {
                 showToast('❌ Error: Nothing to copy', 'error');
                 return;
             }
-            
+            var copied = function(){
+                flashCopyButton(copyButton);
+                showToast('✅ Link copied to clipboard!', 'success');
+            };
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(cleanText).then(function() {
-                    showToast('✅ Link copied to clipboard!', 'success');
-                }).catch(function() {
-                    fallbackCopy(cleanText);
+                navigator.clipboard.writeText(cleanText).then(copied).catch(function() {
+                    fallbackCopy(cleanText, copyButton);
                 });
             } else {
-                fallbackCopy(cleanText);
+                fallbackCopy(cleanText, copyButton);
             }
         }
 
-        function fallbackCopy(text) {
+        // Also supports callback-based callers elsewhere in the dashboard.
+        function fallbackCopy(text, callbackOrButton) {
+            var textarea;
             try {
-                var textarea = document.createElement('textarea');
-                textarea.value = text;
+                textarea = document.createElement('textarea');
+                textarea.value = String(text || '');
+                textarea.setAttribute('readonly', '');
                 textarea.style.position = 'fixed';
                 textarea.style.opacity = '0';
                 textarea.style.width = '1px';
@@ -6300,13 +6352,18 @@ html[dir="rtl"] .v746-ui-controls{right:auto;left:18px}
                 document.body.appendChild(textarea);
                 textarea.select();
                 var success = document.execCommand('copy');
-                document.body.removeChild(textarea);
+                textarea.remove();
                 if (success) {
-                    showToast('✅ Link copied to clipboard!', 'success');
+                    if (typeof callbackOrButton === 'function') callbackOrButton();
+                    else {
+                        flashCopyButton(callbackOrButton);
+                        showToast('✅ Link copied to clipboard!', 'success');
+                    }
                 } else {
                     showToast('❌ Failed to copy. Please copy manually.', 'error');
                 }
             } catch (err) {
+                if (textarea && textarea.parentNode) textarea.remove();
                 showToast('❌ Failed to copy. Please copy manually.', 'error');
             }
         }
