@@ -979,6 +979,19 @@ function buildGoogleWrapperLinks(bridgeUrl, shortCode){
   };
 }
 
+// The user chooses which wrapper URL to receive. Both formats resolve through
+// the same short link stored in PostgreSQL and the existing /share.google bridge.
+function normalizeGoogleOutputType(value){
+  const type=String(value||'google_share').trim().toLowerCase();
+  return ['search_app','searchapp','search.app'].includes(type) ? 'search_app' : 'google_share';
+}
+function getGoogleWrapperOutput(wrapperLinks, outputType){
+  if(!wrapperLinks) return '';
+  return normalizeGoogleOutputType(outputType)==='search_app'
+    ? wrapperLinks.searchAppUrl
+    : wrapperLinks.googleShareUrl;
+}
+
 function escapeHtml(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
 
 function sha256(v){ return crypto.createHash('sha256').update(String(v)).digest('hex'); }
@@ -1566,11 +1579,14 @@ app.get('/google-shortlink',authMiddleware,async(req,res)=>{
     const domainChoices=getDomainChoicesForUser(freshUser,allChoices);
     const availableDomains=domainChoices.filter(d=>d.selectable).map(d=>d.domain);
     const {googleStyleLinks,googleAnalytics}=await getGoogleStyleAnalytics(req.user.id);
+    const googleStyleUrl=String(req.query.googleStyleUrl||'');
+    const googleOutputType=normalizeGoogleOutputType(req.query.googleOutputType);
+    const googleWrapperLinks=googleStyleUrl?buildGoogleWrapperLinks(googleStyleUrl,req.query.googleStyleCode):null;
+    const googleOutputUrl=getGoogleWrapperOutput(googleWrapperLinks,googleOutputType);
     res.render('index',{page:'google-shortlink',user:freshUser,onlineUsers:active.length,onlineUserList:active.map(u=>({name:u.displayName||u.username||'User'})),
-      countries,error:req.query.error||null,success:null,info:null,shortUrl:null,customDomains:availableDomains.filter(d=>d!==normalizeHost(BASE_HOST)),
-      availableDomains,domainChoices,baseDomain:BASE_HOST,baseUrl:BASE_URL,googleInput:'',googleConvertedUrl:'',googleShortUrl:'',googleStyleUrl:req.query.googleStyleUrl||'',googleStyleOriginal:req.query.googleStyleOriginal||'',googleStyleDomain:req.query.googleStyleDomain||'',googleStyleCode:req.query.googleStyleCode||'',createdLinkId:req.query.createdLinkId||null,
-      googleWrapperLinks:(req.query.googleStyleUrl?buildGoogleWrapperLinks(req.query.googleStyleUrl,req.query.googleStyleCode):null),
-      googleStyleLinks,googleAnalytics});
+      countries,error:req.query.error||null,success:req.query.success||null,info:null,shortUrl:null,customDomains:availableDomains.filter(d=>d!==normalizeHost(BASE_HOST)),
+      availableDomains,domainChoices,baseDomain:BASE_HOST,baseUrl:BASE_URL,googleInput:'',googleConvertedUrl:'',googleShortUrl:'',googleStyleUrl,googleOutputUrl,googleStyleOriginal:req.query.googleStyleOriginal||'',googleStyleDomain:req.query.googleStyleDomain||'',googleStyleCode:req.query.googleStyleCode||'',createdLinkId:req.query.createdLinkId||null,
+      googleOutputType,googleWrapperLinks,googleStyleLinks,googleAnalytics});
   }catch(err){console.error('Google shortlink page error:',err);res.redirect('/dashboard?error='+encodeURIComponent('Could not open Google Shortlink tool'));}
 });
 
@@ -1595,9 +1611,11 @@ app.post('/google-shortlink/convert',authMiddleware,async(req,res)=>{
 app.post('/google-shortlink/create-style',authMiddleware,async(req,res)=>{
   let client;
   try{
-    const originalUrl=String(req.body.originalUrl||'').trim();
+    let originalUrl=String(req.body.originalUrl||'').trim();
+    if(originalUrl && !/^https?:\/\//i.test(originalUrl)) originalUrl='https://'+originalUrl;
     const requestedDomain=normalizeHost(req.body.domain||BASE_HOST);
     const customSlug=String(req.body.customSlug||'').trim();
+    const googleOutputType=normalizeGoogleOutputType(req.body.outputType);
 
     if(!originalUrl){
       return res.redirect('/google-shortlink?error='+encodeURIComponent('Please enter a destination URL.'));
@@ -1642,8 +1660,9 @@ app.post('/google-shortlink/create-style',authMiddleware,async(req,res)=>{
         return res.redirect('/google-shortlink?error='+encodeURIComponent('That code is already taken on this domain.'));
       }
     }else{
+      const tokenAlphabet='abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       for(let i=0;i<20;i++){
-        const candidate=crypto.randomBytes(12).toString('base64url').replace(/[^A-Za-z0-9_-]/g,'').slice(0,18);
+        const candidate=Array.from({length:17},()=>tokenAlphabet[crypto.randomInt(tokenAlphabet.length)]).join('');
         const ex=await client.query(
           'SELECT 1 FROM links WHERE selected_domain=$1 AND short_code=$2',
           [requestedDomain,candidate]
@@ -1668,20 +1687,23 @@ app.post('/google-shortlink/create-style',authMiddleware,async(req,res)=>{
 
     const link=mapLink(q.rows[0]);
     const googleStyleUrl=buildGoogleStyleShortUrl(link);
+    const googleWrapperLinks=buildGoogleWrapperLinks(googleStyleUrl,shortCode);
+    const selectedOutputUrl=getGoogleWrapperOutput(googleWrapperLinks,googleOutputType);
 
     await notifyUser(
       freshUser.id,
-      'Google Style Shortlink created',
-      `${googleStyleUrl} was created successfully.`,
+      'Google / Search.app Shortlink created',
+      `${selectedOutputUrl} was created successfully.`,
       'success'
     );
 
     return res.redirect(
-      '/google-shortlink?success='+encodeURIComponent('Google Style Shortlink created!')+
+      '/google-shortlink?success='+encodeURIComponent('Short link created successfully!')+
       '&googleStyleUrl='+encodeURIComponent(googleStyleUrl)+
       '&googleStyleOriginal='+encodeURIComponent(originalUrl)+
       '&googleStyleDomain='+encodeURIComponent(requestedDomain)+
       '&googleStyleCode='+encodeURIComponent(shortCode)+
+      '&googleOutputType='+encodeURIComponent(googleOutputType)+
       '&createdLinkId='+encodeURIComponent(link.id)
     );
   }catch(err){
