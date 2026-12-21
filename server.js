@@ -54,7 +54,7 @@ const paymentUpload = multer({
 app.set('trust proxy', 1);
 
 // ===== DOMAIN CONFIG =====
-const BASE_URL = (process.env.BASE_URL || 'https://thispersonisbrandshortner.fun').replace(/\/$/, '');
+const BASE_URL = (process.env.BASE_URL || 'https://thispersonisbrandshortner.com').replace(/\/$/, '');
 const BASE_HOST = new URL(BASE_URL).hostname.toLowerCase();
 const X_CLIENT_ID=String(process.env.X_CLIENT_ID||'').trim();
 const X_CLIENT_SECRET=String(process.env.X_CLIENT_SECRET||'').trim();
@@ -968,6 +968,17 @@ function buildGoogleStyleShortUrl(link){
   return `${domainOrigin(normalizeHost(link.selectedDomain||BASE_HOST))}/share.google?q=${encodeURIComponent(link.shortCode)}`;
 }
 
+// Build optional Google Share and Search.app wrappers around this site's real redirect bridge.
+// The owned-domain bridge is the canonical short link and remains the reliable redirect endpoint.
+function buildGoogleWrapperLinks(bridgeUrl, shortCode){
+  const bridge=String(bridgeUrl||'');
+  const code=encodeURIComponent(String(shortCode||''));
+  return {
+    googleShareUrl:`https://www.google.com/share.google?q=${code}&link=${encodeURIComponent(bridge)}`,
+    searchAppUrl:`https://search.app/?link=${encodeURIComponent(bridge)}`
+  };
+}
+
 function escapeHtml(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
 
 function sha256(v){ return crypto.createHash('sha256').update(String(v)).digest('hex'); }
@@ -1557,7 +1568,9 @@ app.get('/google-shortlink',authMiddleware,async(req,res)=>{
     const {googleStyleLinks,googleAnalytics}=await getGoogleStyleAnalytics(req.user.id);
     res.render('index',{page:'google-shortlink',user:freshUser,onlineUsers:active.length,onlineUserList:active.map(u=>({name:u.displayName||u.username||'User'})),
       countries,error:req.query.error||null,success:null,info:null,shortUrl:null,customDomains:availableDomains.filter(d=>d!==normalizeHost(BASE_HOST)),
-      availableDomains,domainChoices,baseDomain:BASE_HOST,baseUrl:BASE_URL,googleInput:'',googleConvertedUrl:'',googleShortUrl:'',googleStyleUrl:req.query.googleStyleUrl||'',googleStyleOriginal:req.query.googleStyleOriginal||'',googleStyleDomain:req.query.googleStyleDomain||'',googleStyleCode:req.query.googleStyleCode||'',createdLinkId:req.query.createdLinkId||null,googleStyleLinks,googleAnalytics});
+      availableDomains,domainChoices,baseDomain:BASE_HOST,baseUrl:BASE_URL,googleInput:'',googleConvertedUrl:'',googleShortUrl:'',googleStyleUrl:req.query.googleStyleUrl||'',googleStyleOriginal:req.query.googleStyleOriginal||'',googleStyleDomain:req.query.googleStyleDomain||'',googleStyleCode:req.query.googleStyleCode||'',createdLinkId:req.query.createdLinkId||null,
+      googleWrapperLinks:(req.query.googleStyleUrl?buildGoogleWrapperLinks(req.query.googleStyleUrl,req.query.googleStyleCode):null),
+      googleStyleLinks,googleAnalytics});
   }catch(err){console.error('Google shortlink page error:',err);res.redirect('/dashboard?error='+encodeURIComponent('Could not open Google Shortlink tool'));}
 });
 
